@@ -138,7 +138,7 @@ For each placement, in this order:
   - a rounded square with a bevelled rim: lighter on the top and left edges, darker on the bottom and right, as if lit from the top left
   - a gently curved top face (a soft gradient), with a gloss highlight near the top-left corner
   - a soft shadow cast onto the board below and to the right
-  - each piece has one colour from a palette of rich, saturated colours that stay distinct from each other, and its blocks keep that colour when placed
+  - **colour has a meaning:** colour marks the pieces in play. Each piece in the tray, and the piece being held, is a rich, saturated colour (one per piece type). When placed, its blocks fade within about half a second into **one calm board colour** (soft periwinkle, unlike any piece colour). Rows and boxes about to clear light up in the held piece's colour, and burst in it
 - **The board is a slightly sunken tray:** a rounded panel with an inner shadow. Empty cells are shallow recesses, so placed blocks look as if they sit in slots. The 3 × 3 boxes alternate between two shades.
 - **Depth while dragging:**
   - a lifted piece grows slightly and casts a larger, softer shadow, so it looks raised above the board
@@ -253,3 +253,6 @@ For each placement, in this order:
 - 2026-12-27 (Steve, spec review):
   - The spec is approved.
   - The game should look polished and engaging, with depth to the blocks. §6 now describes raised, bevelled blocks on a sunken board, and they're built in phase 1.
+- 2026-12-27 (Steve, after trying phase 1):
+  - A board full of colours was confusing: the colour meant nothing once a piece was placed.
+  - Placed blocks now fade into one calm board colour, and only the pieces in play are coloured (§6).

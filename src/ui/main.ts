@@ -1,11 +1,17 @@
-// Wires the game to the canvas: layout, dragging, placing, HUD and the game-over card.
+// Wires the game to the canvas: layout, dragging, placing, HUD, effects, sound and the game-over card.
 
 import { idx, SIZE } from '../game/board';
 import { checkOver, newGame, placeFromTray, playable, previewClears, type Game, type MoveResult } from '../game/game';
 import { pieceById } from '../game/pieces';
 import { clearSpriteCache, PALETTE } from '../render/blocks';
-import { animating, draw, restingSpot, type Scene } from '../render/draw';
+import { animating, burstDone, draw, OVER_FADE_MS, OVER_ROW_MS, restingSpot, type Scene } from '../render/draw';
+import { makeFragments } from '../render/fragments';
 import { computeLayout, inside } from '../render/layout';
+import {
+  setSoundEnabled, sfxClear, sfxMiss, sfxOver, sfxPickup, sfxPlace, sfxSparkle, soundEnabled, unlock,
+} from '../audio/sound';
+import { loadSettings, saveSettings } from '../state/settings';
+import { bannerLines, CountUp, popPoints, showBanner } from './effects';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('board');
@@ -26,6 +32,10 @@ function loadBest(): number {
 
 let best = loadBest();
 let game: Game = newGame(randomSeed());
+/** "New best!" is announced once per game, when the old best is first beaten. */
+let bestAnnounced = false;
+const settings = loadSettings();
+setSoundEnabled(settings.sound);
 
 const sc: Scene = {
   layout: computeLayout(1, 1),
@@ -36,6 +46,7 @@ const sc: Scene = {
   flying: null,
   bursts: [],
   settle: null,
+  overAt: null,
   now: performance.now(),
 };
 
@@ -51,7 +62,7 @@ function frame(): void {
   sc.now = performance.now();
   if (sc.drag) updateDrag();
   if (sc.flying && sc.now - sc.flying.start >= 160) sc.flying = null;
-  sc.bursts = sc.bursts.filter((b) => b.cells.some((k) => sc.now - b.start - k.delay < 340));
+  sc.bursts = sc.bursts.filter((b) => !burstDone(b, sc.now));
   ctx.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
   draw(ctx, sc);
   if (animating(sc)) request();
@@ -65,16 +76,37 @@ function resize(): void {
   if (dpr !== sc.dpr) clearSpriteCache();
   sc.dpr = dpr;
   sc.layout = computeLayout(w, h);
+  // Line the header up with the board and tray.
+  $('hud').style.width = `${Math.round(sc.layout.content.w)}px`;
   request();
 }
 new ResizeObserver(resize).observe(stage);
 
 // ---------- HUD ----------
 
-function hud(): void {
-  $('score').textContent = String(game.score);
-  $('best').textContent = String(Math.max(best, game.score));
+const scoreCounter = new CountUp($('score'), (shown) => {
+  $('best').textContent = String(Math.max(best, shown));
+});
+
+function hud(animate = false): void {
+  scoreCounter.set(game.score, animate);
+  $('best-chip').classList.toggle('beaten', best > 0 && game.score > best);
 }
+
+function renderSoundButton(): void {
+  const b = $('sound-btn');
+  b.textContent = soundEnabled() ? '🔊' : '🔇';
+  b.setAttribute('aria-pressed', String(soundEnabled()));
+  b.title = soundEnabled() ? 'Sound on' : 'Sound off';
+}
+$('sound-btn').addEventListener('click', () => {
+  unlock();
+  settings.sound = !settings.sound;
+  setSoundEnabled(settings.sound);
+  saveSettings(settings);
+  renderSoundButton();
+});
+renderSoundButton();
 
 function setGame(g: Game): void {
   game = g;
@@ -84,7 +116,10 @@ function setGame(g: Game): void {
   sc.flying = null;
   sc.bursts = [];
   sc.settle = null;
+  sc.overAt = null;
+  bestAnnounced = false;
   $('over').hidden = true;
+  showBanner(stage, 0, 0, []);
   hud();
   request();
 }
@@ -102,6 +137,7 @@ function showOver(): void {
   $('over-streak').textContent = String(game.bestStreak);
   $('new-best').hidden = !newBest || game.score === 0;
   $('over').hidden = false;
+  if (newBest && game.score > 0) sfxSparkle();
 }
 
 $('again-btn').addEventListener('click', () => setGame(newGame(randomSeed())));
@@ -146,6 +182,7 @@ function updateDrag(): void {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  unlock();
   if (grip || game.over) return;
   const p = point(e);
   const slot = sc.layout.slots.findIndex((r) => inside(r, p.x, p.y));
@@ -157,11 +194,22 @@ canvas.addEventListener('pointerdown', (e) => {
   if (sc.flying?.slot === slot) sc.flying = null;
   const rest = restingSpot(sc.layout.slots[slot]!, piece, sc.layout.trayCell);
   sc.drag = { slot, piece, left: rest.left, top: rest.top, cell: sc.layout.trayCell, target: null, clears: null };
+  canvas.style.cursor = 'grabbing';
+  sfxPickup();
   request();
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!grip || e.pointerId !== grip.pointerId) return;
+  if (!grip) {
+    // Show a grab hand over pieces that can be picked up (mouse only).
+    if (e.pointerType === 'mouse') {
+      const p = point(e);
+      const slot = sc.layout.slots.findIndex((r) => inside(r, p.x, p.y));
+      canvas.style.cursor = slot >= 0 && game.tray[slot] && !game.over ? 'grab' : '';
+    }
+    return;
+  }
+  if (e.pointerId !== grip.pointerId) return;
   const p = point(e);
   grip.x = p.x;
   grip.y = p.y;
@@ -178,10 +226,14 @@ function endDrag(e: PointerEvent, cancelled: boolean): void {
   const d = sc.drag;
   grip = null;
   sc.drag = null;
+  canvas.style.cursor = '';
+  unlock();
+  const before = game.score;
   const result = !cancelled && d.target ? placeFromTray(game, d.slot, d.target.row, d.target.col) : null;
   if (result) {
-    placed(result);
+    placed(result, before);
   } else {
+    if (!cancelled) sfxMiss();
     sc.flying = { slot: d.slot, piece: d.piece, fromLeft: d.left, fromTop: d.top, fromCell: d.cell, start: sc.now };
   }
   request();
@@ -189,20 +241,42 @@ function endDrag(e: PointerEvent, cancelled: boolean): void {
 canvas.addEventListener('pointerup', (e) => endDrag(e, false));
 canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
 
-function placed(m: MoveResult): void {
+function placed(m: MoveResult, before: number): void {
   const now = performance.now();
+  const L = sc.layout;
   const cleared = new Set(m.clears.cells);
   const pr = m.row + m.piece.rows / 2 - 0.5, pc = m.col + m.piece.cols / 2 - 0.5;
+  const nClears = m.clears.rows.length + m.clears.cols.length + m.clears.boxes.length;
+  sfxPlace();
   if (m.clears.cells.length) {
+    const cells = m.clears.cells.map((i) => ({
+      i,
+      r: Math.floor(i / SIZE),
+      c: i % SIZE,
+      // Ripple outwards from the piece just placed.
+      delay: Math.hypot(Math.floor(i / SIZE) - pr, (i % SIZE) - pc) * 22,
+    }));
     sc.bursts.push({
       start: now,
       color: PALETTE[m.piece.color]!,
-      cells: m.clears.cells.map((i) => ({
-        i,
-        // Ripple outwards from the piece just placed.
-        delay: Math.hypot(Math.floor(i / SIZE) - pr, (i % SIZE) - pc) * 22,
-      })),
+      cells,
+      // Fewer fragments per block on big clears, so the screen doesn't fill up.
+      fragments: makeFragments(cells, cells.length > 20 ? 2 : 3),
     });
+    sfxClear(nClears);
+
+    // "+N" rises from the middle of what was cleared.
+    const cx = L.boardX + (cells.reduce((a, k) => a + k.c, 0) / cells.length + 0.5) * L.cell;
+    const cy = L.boardY + (cells.reduce((a, k) => a + k.r, 0) / cells.length + 0.5) * L.cell;
+    popPoints(stage, cx, cy, m.points.total, m.points.total >= 50);
+  }
+
+  const crossedBest = !bestAnnounced && best > 0 && before <= best && game.score > best;
+  if (crossedBest) bestAnnounced = true;
+  const lines = bannerLines(m, crossedBest);
+  if (lines.length) {
+    showBanner(stage, L.frame.x + L.frame.w / 2, L.frame.y + L.frame.h * 0.42, lines);
+    if (m.points.streak || m.points.boardClear || crossedBest) sfxSparkle();
   }
   sc.settle = {
     start: now,
@@ -210,8 +284,14 @@ function placed(m: MoveResult): void {
     cells: m.piece.cells.map(([r, c]) => idx(m.row + r, m.col + c)).filter((i) => !cleared.has(i)),
   };
   sc.playable = playable(game);
-  hud();
-  if (m.over) setTimeout(showOver, 650);
+  hud(true);
+  if (m.over) {
+    // Let the clear finish, grey the board out in a wave from the top, then show the card.
+    const wait = m.clears.cells.length ? 450 : 250;
+    sc.overAt = now + wait;
+    setTimeout(sfxOver, wait);
+    setTimeout(showOver, wait + 9 * OVER_ROW_MS + OVER_FADE_MS + 250);
+  }
 }
 
 // ---------- start ----------
@@ -236,6 +316,8 @@ if (import.meta.env.MODE !== 'production') {
       overShown: !$('over').hidden,
       best,
       dragging: sc.drag !== null,
+      sound: soundEnabled(),
+      banner: stage.querySelector('.banner')?.textContent ?? null,
     }),
     seed: (n: number) => setGame(newGame(n)),
     set: (o: { board?: string[]; tray?: (string | null)[]; score?: number; streak?: number }) => {

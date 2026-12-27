@@ -256,3 +256,12 @@ For each placement, in this order:
 - 2026-12-27 (Steve, after trying phase 1):
   - A board full of colours was confusing: the colour meant nothing once a piece was placed.
   - Placed blocks now fade into one calm board colour, and only the pieces in play are coloured (§6).
+- 2026-12-27 (phase 2, builder's calls):
+  - "+N" rises only from clears; a placement that clears nothing just counts the score up. Large totals (50+) pop bigger and in orange.
+  - One banner per move lists, most exciting first: Board clear!, Combo ×N, Streak N, New best!. "New best!" appears once per game, when the old best (if there is one) is first beaten, and the ★ chip turns gold.
+  - Cleared blocks throw out small fragments in the clearing piece's colour (fewer per block on very big clears).
+  - At game over the board greys out in a wave from the top before the card appears.
+  - The tray sits on a soft glass shelf.
+  - A 🔊 switch sits in the header now, beside ↻. The phase 3 menu will hold it too.
+  - Sounds: a light tick on pick-up, a soft thock on landing, a low bump when a drop doesn't fit, a rising pentatonic chime on clears (higher and longer with bigger combos), a sparkle for streaks, board clears and a new best, and two falling tones at game over.
+  - Larger screens: cells go up to 80 px (was 64), and the header is sized to line up with the board and tray.

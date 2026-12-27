@@ -17,9 +17,11 @@ export interface Layout {
   slots: Rect[];
   /** Tray beside the board (wide screens) rather than under it. */
   side: boolean;
+  /** The board and tray together: the header lines up with it. */
+  content: Rect;
 }
 
-export const MAX_CELL = 64;
+export const MAX_CELL = 80;
 export const TRAY_SCALE = 0.55;
 const MARGIN = 14;
 
@@ -61,9 +63,13 @@ export function computeLayout(width: number, height: number): Layout {
     const sw = frameSize / 3;
     slots = [0, 1, 2].map((i) => ({ x: x0 + i * sw, y: sy, w: sw, h: trayH }));
   }
+  const last = slots[slots.length - 1]!;
+  const right = Math.max(frame.x + frame.w, last.x + last.w);
+  const bottom = Math.max(frame.y + frame.h, last.y + last.h);
   return {
     width, height, cell, boardX: frame.x + pad, boardY: frame.y + pad,
     frame, trayCell, slots, side,
+    content: { x: frame.x, y: frame.y, w: right - frame.x, h: bottom - frame.y },
   };
 }
 

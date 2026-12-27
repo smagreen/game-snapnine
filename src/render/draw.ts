@@ -4,6 +4,7 @@ import { idx, SIZE, type Clears } from '../game/board';
 import type { Game } from '../game/game';
 import type { Piece } from '../game/pieces';
 import { BOARD_COLOR, blockSprite, cellSprite, GREY, PALETTE, roundRect, type Sprite } from './blocks';
+import { fragmentAt, FRAGMENT_MS, type Fragment } from './fragments';
 import type { Layout, Rect } from './layout';
 
 export interface Drag {
@@ -30,6 +31,7 @@ export interface Burst {
   cells: { i: number; delay: number }[];
   /** The colour of the piece that made the clear: the line bursts in it. */
   color: string;
+  fragments: Fragment[];
   start: number;
 }
 
@@ -49,6 +51,8 @@ export interface Scene {
   flying: Flying | null;
   bursts: Burst[];
   settle: Settle | null;
+  /** When the game ended: the board greys out in a wave from the top. */
+  overAt: number | null;
   now: number;
 }
 
@@ -57,6 +61,15 @@ export const FLY_MS = 160;
 export const SETTLE_MS = 180;
 /** How long a placed piece takes to fade from its own colour to the board colour. */
 export const FADE_MS = 450;
+/** Fragments fly out when a block's pop peaks. */
+const FRAGMENT_START = 0.3;
+export const OVER_ROW_MS = 45;
+export const OVER_FADE_MS = 260;
+
+export function burstDone(b: Burst, now: number): boolean {
+  const last = Math.max(0, ...b.cells.map((k) => k.delay));
+  return now - b.start > last + BURST_MS * FRAGMENT_START + FRAGMENT_MS;
+}
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
@@ -157,6 +170,15 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
         y -= (s - cell) / 2;
       }
       stamp(g, boardSprite, cell, x, y, s);
+      if (sc.overAt !== null) {
+        const t = Math.min(1, Math.max(0, (sc.now - sc.overAt - r * OVER_ROW_MS) / OVER_FADE_MS));
+        if (t > 0) {
+          g.save();
+          g.globalAlpha = t;
+          stamp(g, blockSprite(GREY, cell, sc.dpr), cell, x, y, s);
+          g.restore();
+        }
+      }
       if (fresh && fadeT < 1) {
         g.save();
         g.globalAlpha = 1 - fadeT * fadeT;
@@ -223,7 +245,25 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
     }
   }
 
+  // Fragments thrown out of the cleared blocks.
+  for (const b of sc.bursts) {
+    const sprite = blockSprite(b.color, cell, sc.dpr);
+    for (const f of b.fragments) {
+      const t = sc.now - b.start - f.delay - BURST_MS * FRAGMENT_START;
+      if (t < 0 || t > FRAGMENT_MS) continue;
+      const p = fragmentAt(f, t);
+      const size = f.size * cell;
+      g.save();
+      g.globalAlpha = p.alpha;
+      g.translate(L.boardX + p.x * cell, L.boardY + p.y * cell);
+      g.rotate(p.rot);
+      stamp(g, sprite, cell, -size / 2, -size / 2, size);
+      g.restore();
+    }
+  }
+
   // Tray.
+  drawShelf(g, L);
   sc.game.tray.forEach((piece, slot) => {
     if (!piece || d?.slot === slot || sc.flying?.slot === slot) return;
     const spot = restingSpot(L.slots[slot]!, piece, L.trayCell);
@@ -251,6 +291,28 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
   }
 }
 
+/** A soft glass shelf behind the three tray slots. */
+function drawShelf(g: CanvasRenderingContext2D, L: Layout): void {
+  const a = L.slots[0]!, b = L.slots[L.slots.length - 1]!;
+  const inset = L.cell * 0.1;
+  const x = a.x + inset, y = a.y + inset, w = b.x + b.w - a.x - 2 * inset, h = b.y + b.h - a.y - 2 * inset;
+  g.save();
+  g.shadowColor = 'rgba(60, 55, 130, 0.12)';
+  g.shadowBlur = L.cell * 0.5;
+  g.shadowOffsetY = L.cell * 0.1;
+  const fill = g.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+  fill.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+  g.fillStyle = fill;
+  roundRect(g, x, y, w, h, L.cell * 0.4);
+  g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  g.lineWidth = 1.5;
+  roundRect(g, x, y, w, h, L.cell * 0.4);
+  g.stroke();
+}
+
 function overBoard(L: Layout, d: Drag): boolean {
   const cx = d.left + (d.piece.cols * d.cell) / 2, cy = d.top + (d.piece.rows * d.cell) / 2;
   return cx > L.frame.x && cx < L.frame.x + L.frame.w && cy > L.frame.y && cy < L.frame.y + L.frame.h;
@@ -260,5 +322,6 @@ export function animating(sc: Scene): boolean {
   if (sc.drag) return true;
   if (sc.flying && sc.now - sc.flying.start < FLY_MS) return true;
   if (sc.settle && sc.now - sc.settle.start < Math.max(SETTLE_MS, FADE_MS)) return true;
-  return sc.bursts.some((b) => b.cells.some((k) => sc.now - b.start - k.delay < BURST_MS));
+  if (sc.overAt !== null && sc.now - sc.overAt < 9 * OVER_ROW_MS + OVER_FADE_MS) return true;
+  return sc.bursts.some((b) => !burstDone(b, sc.now));
 }

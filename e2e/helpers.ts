@@ -7,7 +7,7 @@ export const hook = <T>(page: Page, fn: string, ...args: unknown[]): Promise<T> 
 
 export const state = (page: Page) => hook<{
   board: string[]; tray: (string | null)[]; score: number; streak: number;
-  over: boolean; overShown: boolean; best: number; dragging: boolean;
+  over: boolean; overShown: boolean; best: number; dragging: boolean; sound: boolean; banner: string | null;
 }>(page, 'state');
 
 /** Mouse drag from one page point to another. */

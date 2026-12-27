@@ -4,16 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#f3efff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="SnapNine" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="description" content="SnapNine: a 9 × 9 block puzzle. Fill rows, columns and boxes to clear them." />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
     <title>SnapNine</title>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
     <header id="hud">
-      <div class="hud-left">
-        <button id="new-btn" type="button" class="chip" title="New game" aria-label="New game">↻</button>
-        <button id="sound-btn" type="button" class="chip" aria-label="Sound" aria-pressed="true">🔊</button>
-      </div>
+      <button id="menu-btn" type="button" class="chip" title="Menu" aria-label="Menu" aria-haspopup="dialog">⚙</button>
       <div class="score-box">
         <span class="label">Score</span>
         <span id="score">0</span>
@@ -38,6 +42,55 @@
         <button id="again-btn" type="button" class="primary">Play again</button>
       </div>
     </div>
+
+    <div id="menu" class="overlay" hidden>
+      <div class="card" role="dialog" aria-labelledby="menu-title">
+        <h1 id="menu-title" class="brand">SnapNine</h1>
+        <label class="toggle">
+          <span>Sound<small>chimes when lines clear</small></span>
+          <input id="sound-box" type="checkbox" role="switch" />
+        </label>
+        <div class="menu-actions">
+          <button id="howto-btn" type="button" class="secondary">How to play</button>
+          <button id="newgame-btn" type="button" class="secondary">New game</button>
+          <button id="menu-close" type="button" class="primary">Carry on</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="confirm" class="overlay" hidden>
+      <div class="card" role="alertdialog" aria-labelledby="confirm-title">
+        <h1 id="confirm-title">Start a new game?</h1>
+        <p>This game will be lost. Your best score is kept.</p>
+        <div class="menu-actions two">
+          <button id="confirm-keep" type="button" class="secondary">Keep playing</button>
+          <button id="confirm-go" type="button" class="primary">New game</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="howto" class="overlay" hidden>
+      <div class="card howto" role="dialog" aria-labelledby="howto-title">
+        <h1 id="howto-title">How to play</h1>
+        <ul>
+          <li>Drag the pieces onto the board. They can't be turned.</li>
+          <li>Fill a <b>row</b>, a <b>column</b> or a <b>3 × 3 box</b> to clear it.</li>
+          <li>Place all three pieces to get three more.</li>
+          <li>The game ends when none of your pieces fits.</li>
+        </ul>
+        <h2>Scoring</h2>
+        <dl class="points">
+          <div><dt>Each block placed</dt><dd>1</dd></div>
+          <div><dt>Each block cleared</dt><dd>2</dd></div>
+          <div><dt>Combo: each extra line or box in one move</dt><dd>+20</dd></div>
+          <div><dt>Streak: 3rd clearing move in a row and on</dt><dd>+10 × streak</dd></div>
+          <div><dt>Clear the whole board</dt><dd>+100</dd></div>
+        </dl>
+        <button id="howto-close" type="button" class="primary">Got it</button>
+      </div>
+    </div>
+
+    <div id="toast" role="status" hidden></div>
 
     <script type="module" src="/src/ui/main.ts"></script>
   </body>

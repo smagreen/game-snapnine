@@ -10,4 +10,7 @@ npm run dev        # local dev server
 npm test           # unit tests (Vitest)
 npm run e2e        # browser tests (Playwright: Chromium, Firefox, iPhone and iPad WebKit)
 npm run build      # typecheck + production build into dist/
+npm run deploy     # build and publish to https://snapnine.aws-playground.net
 ```
+
+Home-screen icons are drawn from `public/app-icon.svg`: after changing it, run `node scripts/make-icons.mjs`.

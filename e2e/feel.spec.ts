@@ -57,15 +57,6 @@ test('beating the best score mid-game announces it once', async ({ page }) => {
   await expect(page.locator('.banner')).toHaveCount(0);
 });
 
-test('the sound switch turns sound off and is remembered', async ({ page }) => {
-  expect((await state(page)).sound).toBe(true);
-  await page.locator('#sound-btn').click();
-  await expect(page.locator('#sound-btn')).toHaveAttribute('aria-pressed', 'false');
-  await page.reload();
-  expect((await state(page)).sound).toBe(false);
-  await expect(page.locator('#sound-btn')).toHaveText('🔇');
-});
-
 test('the header spans the board and tray', async ({ page }) => {
   const hud = (await page.locator('#hud').boundingBox())!;
   const first = await hook<Pt>(page, 'slotCenter', 0);

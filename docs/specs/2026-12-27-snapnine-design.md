@@ -265,3 +265,10 @@ For each placement, in this order:
   - A 🔊 switch sits in the header now, beside ↻. The phase 3 menu will hold it too.
   - Sounds: a light tick on pick-up, a soft thock on landing, a low bump when a drop doesn't fit, a rising pentatonic chime on clears (higher and longer with bigger combos), a sparkle for streaks, board clears and a new best, and two falling tones at game over.
   - Larger screens: cells go up to 80 px (was 64), and the header is sized to line up with the board and tray.
+- 2026-12-27 (phase 3, builder's calls):
+  - The header is now ⚙ · score · ★ best. The menu holds the sound switch, How to play and New game; the ↻ and 🔊 header buttons from phase 2 have moved into it.
+  - New game asks first only when a game is in progress, in a card in the game's own style (not the browser's confirm box). Escape or a tap on the dimmed background closes a card.
+  - The best score is saved the moment it is beaten, not only at game over, so abandoning or restarting a game can't lose it. The save also keeps the best score from when the game began, and whether "New best!" has been shown, so both still work after a reload.
+  - A brand-new game is saved at once, so a reload can't re-roll its first deal.
+  - A save that won't load is replaced by a new game, with a short notice. The best score and settings are untouched.
+  - The home-screen app has a full-bleed icon (four raised blocks inside the maskable safe zone), drawn from `public/app-icon.svg` by `scripts/make-icons.mjs`. The manifest asks for portrait.

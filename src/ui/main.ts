@@ -11,6 +11,7 @@ import {
   installUnlock, setSoundEnabled, sfxClear, sfxMiss, sfxOver, sfxPickup, sfxPlace, sfxSparkle, soundEnabled, unlock,
 } from '../audio/sound';
 import { loadSettings, saveSettings } from '../state/settings';
+import { clearSave, loadGame, saveGame } from '../state/save';
 import { bannerLines, CountUp, popPoints, showBanner } from './effects';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,14 +27,44 @@ const GROW_MS = 120;
 const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
 function loadBest(): number {
-  const n = Number(localStorage.getItem(BEST_KEY));
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  try {
+    const n = Number(localStorage.getItem(BEST_KEY));
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
 }
 
+function storeBest(): void {
+  try {
+    localStorage.setItem(BEST_KEY, String(best));
+  } catch {
+    // private mode: the best just isn't kept
+  }
+}
+
+/** The best score ever, saved the moment it is beaten so it can't be lost. */
 let best = loadBest();
-let game: Game = newGame(randomSeed());
+/** The best score when this game began: "New best!" means beating this. */
+let bestBefore = best;
 /** "New best!" is announced once per game, when the old best is first beaten. */
 let bestAnnounced = false;
+
+// Resume the game in progress (spec §7), or start a new one.
+const loaded = loadGame();
+let game: Game;
+let brokenSave = false;
+if (loaded.kind === 'ok') {
+  game = loaded.game;
+  bestBefore = Math.min(loaded.meta.bestBefore, best);
+  bestAnnounced = loaded.meta.announced;
+} else {
+  game = newGame(randomSeed());
+  brokenSave = loaded.kind === 'broken';
+  if (brokenSave) clearSave();
+}
+
+const save = () => saveGame(game, { bestBefore, announced: bestAnnounced });
 const settings = loadSettings();
 setSoundEnabled(settings.sound);
 installUnlock();
@@ -87,28 +118,72 @@ new ResizeObserver(resize).observe(stage);
 // ---------- HUD ----------
 
 const scoreCounter = new CountUp($('score'), (shown) => {
-  $('best').textContent = String(Math.max(best, shown));
+  // The chip shows the best so far, keeping pace with the score as it counts up.
+  $('best').textContent = String(Math.max(bestBefore, shown));
 });
 
 function hud(animate = false): void {
   scoreCounter.set(game.score, animate);
-  $('best-chip').classList.toggle('beaten', best > 0 && game.score > best);
+  $('best-chip').classList.toggle('beaten', bestBefore > 0 && game.score > bestBefore);
 }
 
-function renderSoundButton(): void {
-  const b = $('sound-btn');
-  b.textContent = soundEnabled() ? '🔊' : '🔇';
-  b.setAttribute('aria-pressed', String(soundEnabled()));
-  b.title = soundEnabled() ? 'Sound on' : 'Sound off';
+// ---------- menu and cards ----------
+
+const cards = ['menu', 'confirm', 'howto'] as const;
+type CardId = (typeof cards)[number];
+let returnFocus: HTMLElement | null = null;
+
+function openCard(id: CardId): void {
+  for (const c of cards) $(c).hidden = c !== id;
+  returnFocus ??= document.activeElement as HTMLElement | null;
+  ($(id).querySelector('.primary') as HTMLElement | null)?.focus();
 }
-$('sound-btn').addEventListener('click', () => {
+
+function closeCards(): void {
+  for (const c of cards) $(c).hidden = true;
+  returnFocus?.focus?.();
+  returnFocus = null;
+}
+
+const inProgress = () => !game.over && (game.score > 0 || game.board.some((v) => v !== 0));
+
+function startNewGame(): void {
+  closeCards();
+  setGame(newGame(randomSeed()));
+}
+
+$('menu-btn').addEventListener('click', () => {
+  ($('sound-box') as HTMLInputElement).checked = soundEnabled();
+  openCard('menu');
+});
+$('menu-close').addEventListener('click', closeCards);
+$('howto-btn').addEventListener('click', () => openCard('howto'));
+$('howto-close').addEventListener('click', () => openCard('menu'));
+$('newgame-btn').addEventListener('click', () => (inProgress() ? openCard('confirm') : startNewGame()));
+$('confirm-keep').addEventListener('click', () => openCard('menu'));
+$('confirm-go').addEventListener('click', startNewGame);
+$('sound-box').addEventListener('change', (e) => {
   unlock();
-  settings.sound = !settings.sound;
+  settings.sound = (e.target as HTMLInputElement).checked;
   setSoundEnabled(settings.sound);
   saveSettings(settings);
-  renderSoundButton();
 });
-renderSoundButton();
+// A tap on the dimmed background closes a card, as does Escape.
+for (const c of cards) {
+  $(c).addEventListener('click', (e) => { if (e.target === $(c)) closeCards(); });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && cards.some((c) => !$(c).hidden)) closeCards();
+});
+
+let toastTimer = 0;
+function toast(text: string): void {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { t.hidden = true; }, 4000);
+}
 
 function setGame(g: Game): void {
   game = g;
@@ -119,19 +194,17 @@ function setGame(g: Game): void {
   sc.bursts = [];
   sc.settle = null;
   sc.overAt = null;
+  bestBefore = best;
   bestAnnounced = false;
   $('over').hidden = true;
   showBanner(stage, 0, 0, []);
   hud();
+  save();
   request();
 }
 
 function showOver(): void {
-  const newBest = game.score > best;
-  if (newBest) {
-    best = game.score;
-    localStorage.setItem(BEST_KEY, String(best));
-  }
+  const newBest = game.score > bestBefore;
   $('over-score').textContent = String(game.score);
   $('over-best').textContent = String(best);
   $('over-lines').textContent = String(game.lines);
@@ -143,10 +216,6 @@ function showOver(): void {
 }
 
 $('again-btn').addEventListener('click', () => setGame(newGame(randomSeed())));
-$('new-btn').addEventListener('click', () => {
-  if (game.score > 0 && !game.over && !confirm('Start a new game? This one will be lost.')) return;
-  setGame(newGame(randomSeed()));
-});
 
 // ---------- dragging ----------
 
@@ -273,8 +342,13 @@ function placed(m: MoveResult, before: number): void {
     popPoints(stage, cx, cy, m.points.total, m.points.total >= 50);
   }
 
-  const crossedBest = !bestAnnounced && best > 0 && before <= best && game.score > best;
+  const crossedBest = !bestAnnounced && bestBefore > 0 && before <= bestBefore && game.score > bestBefore;
   if (crossedBest) bestAnnounced = true;
+  if (game.score > best) {
+    best = game.score;
+    storeBest();
+  }
+  save();
   const lines = bannerLines(m, crossedBest);
   if (lines.length) {
     showBanner(stage, L.frame.x + L.frame.w / 2, L.frame.y + L.frame.h * 0.42, lines);
@@ -300,6 +374,9 @@ function placed(m: MoveResult, before: number): void {
 
 hud();
 resize();
+if (brokenSave) toast("Your last game couldn't be loaded, so here's a new one.");
+// Save a fresh game straight away, so a reload can't re-roll its first deal (spec §3.3).
+if (loaded.kind !== 'ok') save();
 
 // Test hook: development and test builds only (spec §9).
 if (import.meta.env.MODE !== 'production') {

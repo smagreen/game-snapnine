@@ -14,8 +14,6 @@ export function soundEnabled(): boolean {
   return enabled;
 }
 
-let played = 0;
-
 /**
  * Create or resume the audio context. Must run inside a user gesture.
  * iOS is strict: it only starts audio output from gestures such as touchend
@@ -54,12 +52,6 @@ export function installUnlock(target: Document = document): void {
   }
 }
 
-/** For the ?debug=audio status line. */
-export function audioStatus(): string {
-  if (!ctx) return 'audio: not started (tap the screen)';
-  return `audio: ${ctx.state} · ${ctx.sampleRate} Hz · sounds played ${played} · sound ${enabled ? 'on' : 'off'}`;
-}
-
 interface ToneOpts {
   type?: OscillatorType;
   gain?: number;
@@ -84,7 +76,6 @@ function tone(freq: number, at: number, dur: number, o: ToneOpts = {}): void {
   osc.connect(env).connect(master);
   osc.start(t0);
   osc.stop(t0 + dur + 0.02);
-  played++;
 }
 
 // A major pentatonic scale from C5, so any run of notes sounds sweet.

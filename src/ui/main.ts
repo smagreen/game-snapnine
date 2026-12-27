@@ -8,7 +8,7 @@ import { animating, burstDone, draw, OVER_FADE_MS, OVER_ROW_MS, restingSpot, typ
 import { makeFragments } from '../render/fragments';
 import { computeLayout, inside } from '../render/layout';
 import {
-  setSoundEnabled, sfxClear, sfxMiss, sfxOver, sfxPickup, sfxPlace, sfxSparkle, soundEnabled, unlock,
+  audioStatus, installUnlock, setSoundEnabled, sfxClear, sfxMiss, sfxOver, sfxPickup, sfxPlace, sfxSparkle, soundEnabled, unlock,
 } from '../audio/sound';
 import { loadSettings, saveSettings } from '../state/settings';
 import { bannerLines, CountUp, popPoints, showBanner } from './effects';
@@ -36,6 +36,23 @@ let game: Game = newGame(randomSeed());
 let bestAnnounced = false;
 const settings = loadSettings();
 setSoundEnabled(settings.sound);
+installUnlock();
+
+// ?debug=audio shows the audio state and a test button, to find out why a device is silent.
+if (new URLSearchParams(location.search).get('debug') === 'audio') {
+  const box = document.createElement('div');
+  box.id = 'audio-debug';
+  const line = document.createElement('span');
+  const test = document.createElement('button');
+  test.type = 'button';
+  test.textContent = 'Test sound';
+  test.addEventListener('click', () => { unlock(); setTimeout(() => sfxClear(2), 60); });
+  box.append(line, test);
+  document.body.appendChild(box);
+  const tick = () => { line.textContent = audioStatus(); };
+  tick();
+  setInterval(tick, 400);
+}
 
 const sc: Scene = {
   layout: computeLayout(1, 1),

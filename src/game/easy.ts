@@ -1,4 +1,4 @@
-// The Easy deal (spec §3.4): the two five-block shapes come up half as often,
+// The Easy deal (spec §3.4): the three five-block shapes come up half as often,
 // and a set of three is dealt only if all three can be placed, in some order,
 // on the board as it stands. Placing them well is still up to the player.
 
@@ -9,6 +9,7 @@ import { next, nextInt, type Rng } from './rng';
 export const EASY_WEIGHT: Record<PieceType, number> = {
   line1: 1, line2: 1, line3: 1, line4: 1,
   smallL: 1, bigL: 0.5, smallT: 1, bigT: 0.5, square: 1,
+  diag2: 1, skew: 1, cShape: 0.5,
 };
 
 /** How many sets to try before giving up on proving one placeable. */

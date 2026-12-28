@@ -14,6 +14,9 @@ export const PALETTE = [
   '#6a5cff', // indigo
   '#b055f0', // violet
   '#ff66a8', // pink
+  '#9fd63a', // lime
+  '#2fd0ee', // cyan
+  '#e04fd0', // magenta
 ];
 // Placed blocks all settle into one calm colour (Steve, after phase 1): the theme's `board`.
 

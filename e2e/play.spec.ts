@@ -101,3 +101,18 @@ test('a dragged piece doesn\'t scroll the page', async ({ page }, info) => {
   await drop(page, isTouch(info.project.name), 0, 0, 0);
   expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
 });
+
+test('the diagonal, S/Z and C pieces can be dragged onto the board', async ({ page }, info) => {
+  const touch = isTouch(info.project.name);
+  await hook(page, 'set', { board: EMPTY, tray: ['diag2:1', 'skew:0', 'cShape:0'] });
+  await drop(page, touch, 0, 0, 0);
+  await drop(page, touch, 1, 3, 3);
+  await drop(page, touch, 2, 6, 6);
+  const s = await state(page);
+  expect(s.board).toEqual([
+    '.#.......', '#........', E,
+    '....##...', '...##....', E,
+    '......##.', '......#..', '......##.',
+  ]);
+  expect(s.score).toBe(2 + 4 + 5);
+});

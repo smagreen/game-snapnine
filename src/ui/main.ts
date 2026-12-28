@@ -110,8 +110,11 @@ function resize(): void {
   if (dpr !== sc.dpr) clearSpriteCache();
   sc.dpr = dpr;
   sc.layout = computeLayout(w, h);
-  // Line the header up with the board and tray.
-  $('hud').style.width = `${Math.round(sc.layout.content.w)}px`;
+  // Line the header up with the board and tray, on the next frame: changing it
+  // inside the observer's callback can change the layout again, which WebKit
+  // reports as a "ResizeObserver loop" error.
+  const hudWidth = `${Math.round(sc.layout.content.w)}px`;
+  requestAnimationFrame(() => { $('hud').style.width = hudWidth; });
   request();
 }
 new ResizeObserver(resize).observe(stage);
@@ -520,8 +523,9 @@ if (import.meta.env.MODE !== 'production') {
     seed: (n: number) => install(newGame(n, game.difficulty, game.day), null),
     setToday: (key: string | null) => { testToday = key; },
     mode: (m: Mode) => switchMode(m),
+    /** Board rows: '#' or 1–9 and a–c for a block of that colour (a = 10), anything else empty. */
     set: (o: { board?: string[]; tray?: (string | null)[]; score?: number; streak?: number }) => {
-      if (o.board) game.board = o.board.flatMap((line) => [...line].map((ch) => (ch === '#' ? 1 : /[1-9]/.test(ch) ? Number(ch) : 0)));
+      if (o.board) game.board = o.board.flatMap((line) => [...line].map((ch) => (ch === '#' ? 1 : /[1-9]/.test(ch) ? Number(ch) : /[a-c]/.test(ch) ? ch.charCodeAt(0) - 87 : 0)));
       if (o.tray) game.tray = o.tray.map((id) => (id ? pieceById(id) ?? null : null));
       if (o.score !== undefined) game.score = o.score;
       if (o.streak !== undefined) game.streak = o.streak;

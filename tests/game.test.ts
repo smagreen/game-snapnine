@@ -144,6 +144,6 @@ describe('deal', () => {
       const t = randomPiece(rng).type;
       counts.set(t, (counts.get(t) ?? 0) + 1);
     }
-    for (const t of PIECE_TYPES) expect(Math.abs(counts.get(t)! / n - 1 / 9)).toBeLessThan(0.015);
+    for (const t of PIECE_TYPES) expect(Math.abs(counts.get(t)! / n - 1 / PIECE_TYPES.length)).toBeLessThan(0.015);
   });
 });

@@ -6,7 +6,7 @@
 import { SIZE } from '../game/board';
 import { isDayKey } from '../game/daily';
 import { checkOver, TRAY_SIZE, type Game } from '../game/game';
-import { pieceById } from '../game/pieces';
+import { PIECE_TYPES, pieceById } from '../game/pieces';
 import { makeRng } from '../game/rng';
 import type { Mode } from './bests';
 
@@ -86,7 +86,7 @@ export function deserialiseSave(text: string): { game: Game; meta: SaveMeta } | 
   }
   if (!d || typeof d !== 'object' || d.v !== VERSION) return null;
   if (!Array.isArray(d.board) || d.board.length !== SIZE * SIZE) return null;
-  if (!d.board.every((v) => Number.isInteger(v) && v >= 0 && v <= 9)) return null;
+  if (!d.board.every((v) => Number.isInteger(v) && v >= 0 && v <= PIECE_TYPES.length)) return null;
   if (!Array.isArray(d.tray) || d.tray.length !== TRAY_SIZE) return null;
   const tray = d.tray.map((id) => (id === null ? null : pieceById(String(id)) ?? undefined));
   if (tray.some((p) => p === undefined) || tray.every((p) => p === null)) return null;

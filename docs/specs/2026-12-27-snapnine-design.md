@@ -41,7 +41,7 @@ SnapNine is a block puzzle on a 9 × 9 board split into nine 3 × 3 boxes, like 
 - 81 cells in 9 rows and 9 columns. The nine 3 × 3 boxes alternate between two shades, so the boxes are easy to see.
 
 ### 3.2 Pieces
-There are 9 piece types and 28 different orientations in all. No diagonal shapes and no S/Z shapes.
+There are 12 piece types and 38 different orientations in all. The first 9 were in the original spec. Steve added the last three after phase 4: the diagonal, the S/Z and the C.
 
 | Type | Blocks | Bounding box | Orientations |
 |---|---|---|---|
@@ -54,6 +54,9 @@ There are 9 piece types and 28 different orientations in all. No diagonal shapes
 | Small T | 4 | 3 × 2 (a bar of 3 with 1 stem) | 4 |
 | Big T | 5 | 3 × 3 (a bar of 3 with a stem of 2) | 4 |
 | Square | 4 | 2 × 2 | 1 |
+| Diagonal 2 | 2 | 2 × 2 (two blocks corner to corner) | 2 |
+| S/Z | 4 | 3 × 2 (two pairs, the top pair offset by one) | 4 (S and Z, each 2 turns) |
+| C | 5 | 3 × 2 (a bar of 3 with an arm at each end) | 4 |
 
 - Shapes are written as lists of cell offsets in `src/game/pieces.ts`. A unit test produces every turn and mirror from a base shape and checks that the table above has every distinct one exactly once.
 
@@ -66,7 +69,7 @@ There are 9 piece types and 28 different orientations in all. No diagonal shapes
 ### 3.4 Easy (phase 4)
 - **Steve asked for two difficulties: Normal (the deal above) and Easy.**
 - **Easy, builder's calls:**
-  - The two five-block shapes (Big L and Big T) come up half as often as the others.
+  - The five-block shapes (Big L, Big T and C) come up half as often as the others.
   - A set of three is dealt only if all three can be placed on the board as it stands, one after another in some order, with clears counted between them. The game tries up to 40 random sets. Each check has a fixed budget of placements, so a crowded board can't stall the game.
   - If no set can be shown to fit, it deals the first one in which at least one piece fits, or failing that the last one tried.
   - Placing the pieces well is still up to the player: a poor placement can still end the game partway through a set.
@@ -321,3 +324,8 @@ For each placement, in this order:
   - Fixed a phase 3 bug: on the game-over card, "New best!" and the big score were greyed out by a more general rule. They now show in orange and the accent colour, as intended.
   - Switching games while the game-over wave is playing cancels the card, so it can't appear over the new game.
 - 2026-12-28 (Steve, from player feedback): add an option for placed blocks to keep their colour, giving a multi-coloured board. It is the "Keep colours" switch in the menu, off by default, so the calm one-colour board stays the standard look.
+- 2026-12-29 (Steve): three new piece types: a diagonal pair (2 orientations), the S/Z (4) and the C (5 blocks, 4). This replaces the original "no diagonal or S/Z shapes" rule.
+- 2026-12-29 (builder's calls):
+  - The new types get three new colours: lime, cyan and magenta.
+  - Normal picks among all 12 types equally. Easy treats the C like the other five-block shapes, at half weight.
+  - Because Normal now chooses from 12 types, every seed deals differently from before, including the daily challenge. A game in progress keeps the pieces already in its tray, and later deals use the new mix.

@@ -72,17 +72,18 @@ describe('Easy deal (spec §3.4)', () => {
     expect(deals).toBeGreaterThan(50);
   });
 
-  it('deals the two five-block shapes half as often', () => {
+  it('deals the three five-block shapes half as often', () => {
     const rng = makeRng(7);
     let big = 0;
     const n = 9000;
-    for (let i = 0; i < n; i++) if (['bigL', 'bigT'].includes(easyPiece(rng).type)) big++;
-    expect(big / n).toBeGreaterThan(0.1); // 1 in 8 expected
-    expect(big / n).toBeLessThan(0.15);
+    const BIG = ['bigL', 'bigT', 'cShape'];
+    for (let i = 0; i < n; i++) if (BIG.includes(easyPiece(rng).type)) big++;
+    expect(big / n).toBeGreaterThan(0.12); // 1.5 in 10.5 expected
+    expect(big / n).toBeLessThan(0.165);
     const rn = makeRng(7);
     let bigNormal = 0;
-    for (let i = 0; i < n; i++) if (['bigL', 'bigT'].includes(randomPiece(rn).type)) bigNormal++;
-    expect(bigNormal / n).toBeGreaterThan(0.19); // 2 in 9
+    for (let i = 0; i < n; i++) if (BIG.includes(randomPiece(rn).type)) bigNormal++;
+    expect(bigNormal / n).toBeGreaterThan(0.22); // 3 in 12
   });
 
   it('stays quick on a crowded board where little fits', () => {

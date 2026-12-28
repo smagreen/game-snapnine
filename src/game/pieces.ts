@@ -6,7 +6,8 @@ export type Cell = readonly [number, number];
 
 export type PieceType =
   | 'line1' | 'line2' | 'line3' | 'line4'
-  | 'smallL' | 'bigL' | 'smallT' | 'bigT' | 'square';
+  | 'smallL' | 'bigL' | 'smallT' | 'bigT' | 'square'
+  | 'diag2' | 'skew' | 'cShape';
 
 export interface Piece {
   /** Stable id, `${type}:${orientation index}`. Saved and used by tests. */
@@ -30,6 +31,10 @@ const BASE: Record<PieceType, string[]> = {
   smallT: ['###', '.#.'],
   bigT: ['###', '.#.', '.#.'],
   square: ['##', '##'],
+  // Added after phase 4 (Steve).
+  diag2: ['#.', '.#'],
+  skew: ['.##', '##.'],
+  cShape: ['##', '#.', '##'],
 };
 
 export const PIECE_TYPES = Object.keys(BASE) as PieceType[];
@@ -38,6 +43,7 @@ export const PIECE_TYPES = Object.keys(BASE) as PieceType[];
 const TYPE_COLOR: Record<PieceType, number> = {
   line1: 0, line2: 1, line3: 2, line4: 3,
   smallL: 4, bigL: 5, smallT: 6, bigT: 7, square: 8,
+  diag2: 9, skew: 10, cShape: 11,
 };
 
 function parse(rows: string[]): Cell[] {

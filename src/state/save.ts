@@ -1,14 +1,26 @@
-// The game in progress, kept on the device under one versioned key (spec §7).
-// Saved after every placement. The best score and settings have keys of
-// their own, so a broken save never loses them.
+// The game in progress, kept on the device under one versioned key per mode
+// (spec §7), so switching modes never loses a game. Saved after every
+// placement. Best scores and settings have keys of their own, so a broken
+// save never loses them.
 
 import { SIZE } from '../game/board';
+import { isDayKey } from '../game/daily';
 import { checkOver, TRAY_SIZE, type Game } from '../game/game';
 import { pieceById } from '../game/pieces';
 import { makeRng } from '../game/rng';
+import type { Mode } from './bests';
 
-export const SAVE_KEY = 'snapnine.game.v1';
+/** Normal keeps the key it had before there were modes. */
+export const SAVE_KEYS: Record<Mode, string> = {
+  normal: 'snapnine.game.v1',
+  easy: 'snapnine.game.easy.v1',
+  daily: 'snapnine.game.daily.v1',
+};
+export const SAVE_KEY = SAVE_KEYS.normal;
+/** Version 1 still: saves from before modes lack difficulty and day, and load as Normal. */
 const VERSION = 1;
+
+export const modeOf = (g: Pick<Game, 'day' | 'difficulty'>): Mode => (g.day ? 'daily' : g.difficulty);
 
 interface SaveData {
   v: number;
@@ -20,6 +32,8 @@ interface SaveData {
   lines: number;
   boxes: number;
   rng: number;
+  difficulty?: string;
+  day?: string | null;
   meta?: Partial<SaveMeta>;
 }
 
@@ -49,6 +63,8 @@ export function serialise(g: Game, meta: SaveMeta = NO_META): string {
     lines: g.lines,
     boxes: g.boxes,
     rng: g.rng.state,
+    difficulty: g.difficulty,
+    day: g.day,
     meta,
   };
   return JSON.stringify(data);
@@ -75,6 +91,10 @@ export function deserialiseSave(text: string): { game: Game; meta: SaveMeta } | 
   const tray = d.tray.map((id) => (id === null ? null : pieceById(String(id)) ?? undefined));
   if (tray.some((p) => p === undefined) || tray.every((p) => p === null)) return null;
   if (![d.score, d.streak, d.bestStreak, d.lines, d.boxes, d.rng].every(count)) return null;
+  const difficulty = d.difficulty ?? 'normal';
+  if (difficulty !== 'normal' && difficulty !== 'easy') return null;
+  const day = d.day ?? null;
+  if (day !== null && (!isDayKey(day) || difficulty !== 'normal')) return null;
 
   const g: Game = {
     board: d.board.slice(),
@@ -86,6 +106,8 @@ export function deserialiseSave(text: string): { game: Game; meta: SaveMeta } | 
     boxes: d.boxes!,
     rng: makeRng(d.rng!),
     over: false,
+    difficulty,
+    day,
   };
   // A finished game is never saved, so one that loads as over is broken.
   if (checkOver(g)) return null;
@@ -99,31 +121,33 @@ export function deserialiseSave(text: string): { game: Game; meta: SaveMeta } | 
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-export function loadGame(store: Store = localStorage): LoadResult {
+export function loadGame(mode: Mode = 'normal', store: Store = localStorage): LoadResult {
   let text: string | null;
   try {
-    text = store.getItem(SAVE_KEY);
+    text = store.getItem(SAVE_KEYS[mode]);
   } catch {
     return { kind: 'none' };
   }
   if (text === null) return { kind: 'none' };
   const saved = deserialiseSave(text);
-  return saved ? { kind: 'ok', ...saved } : { kind: 'broken' };
+  // A game in the wrong slot is as broken as one that won't parse.
+  return saved && modeOf(saved.game) === mode ? { kind: 'ok', ...saved } : { kind: 'broken' };
 }
 
-/** Saves the game, or clears the save once it is over. */
+/** Saves the game in its mode's slot, or clears that slot once the game is over. */
 export function saveGame(g: Game, meta: SaveMeta = NO_META, store: Store = localStorage): void {
+  const key = SAVE_KEYS[modeOf(g)];
   try {
-    if (g.over) store.removeItem(SAVE_KEY);
-    else store.setItem(SAVE_KEY, serialise(g, meta));
+    if (g.over) store.removeItem(key);
+    else store.setItem(key, serialise(g, meta));
   } catch {
     // Private mode or storage full: play on, it just won't resume.
   }
 }
 
-export function clearSave(store: Store = localStorage): void {
+export function clearSave(mode: Mode = 'normal', store: Store = localStorage): void {
   try {
-    store.removeItem(SAVE_KEY);
+    store.removeItem(SAVE_KEYS[mode]);
   } catch {
     // nothing to do
   }

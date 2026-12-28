@@ -5,11 +5,15 @@ import {
   canPlace, clearCount, emptyBoard, findClears, fitsAnywhere, isEmpty, place,
   type Board, type Clears,
 } from './board';
+import { easyDeal } from './easy';
 import { PIECES, PIECE_TYPES, type Piece } from './pieces';
 import { makeRng, nextInt, type Rng } from './rng';
 import { score, type Points } from './scoring';
 
 export const TRAY_SIZE = 3;
+
+/** Normal deals any piece at random; Easy favours smaller pieces and deals only sets that can all be placed (spec §3.4). */
+export type Difficulty = 'normal' | 'easy';
 
 export interface Game {
   board: Board;
@@ -22,6 +26,9 @@ export interface Game {
   boxes: number;
   rng: Rng;
   over: boolean;
+  difficulty: Difficulty;
+  /** The date of a daily challenge (YYYY-MM-DD), or null for an ordinary game. */
+  day: string | null;
 }
 
 export interface MoveResult {
@@ -45,13 +52,15 @@ export function randomPiece(rng: Rng): Piece {
 }
 
 export function deal(g: Game): void {
-  g.tray = Array.from({ length: TRAY_SIZE }, () => randomPiece(g.rng));
+  g.tray = g.difficulty === 'easy'
+    ? easyDeal(g.board, g.rng, TRAY_SIZE)
+    : Array.from({ length: TRAY_SIZE }, () => randomPiece(g.rng));
 }
 
-export function newGame(seed: number): Game {
+export function newGame(seed: number, difficulty: Difficulty = 'normal', day: string | null = null): Game {
   const g: Game = {
     board: emptyBoard(), tray: [], score: 0, streak: 0, bestStreak: 0,
-    lines: 0, boxes: 0, rng: makeRng(seed), over: false,
+    lines: 0, boxes: 0, rng: makeRng(seed), over: false, difficulty, day,
   };
   deal(g);
   checkOver(g);

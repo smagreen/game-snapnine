@@ -3,7 +3,8 @@
 import { idx, SIZE, type Clears } from '../game/board';
 import type { Game } from '../game/game';
 import type { Piece } from '../game/pieces';
-import { BOARD_COLOR, blockSprite, cellSprite, GREY, PALETTE, roundRect, type Sprite } from './blocks';
+import { blockSprite, cellSprite, PALETTE, roundRect, type Sprite } from './blocks';
+import { colors } from './themes';
 import { fragmentAt, FRAGMENT_MS, type Fragment } from './fragments';
 import type { Layout, Rect } from './layout';
 
@@ -98,7 +99,7 @@ function drawPiece(g: CanvasRenderingContext2D, sc: Scene, piece: Piece, left: n
 function liftShadow(g: CanvasRenderingContext2D, piece: Piece, left: number, top: number, cell: number): void {
   const far = 10000;
   g.save();
-  g.shadowColor = 'rgba(40, 32, 90, 0.3)';
+  g.shadowColor = colors().liftShadow;
   g.shadowBlur = cell * 0.55;
   g.shadowOffsetX = far + cell * 0.12;
   g.shadowOffsetY = cell * 0.4;
@@ -113,13 +114,14 @@ function liftShadow(g: CanvasRenderingContext2D, piece: Piece, left: number, top
 function drawFrame(g: CanvasRenderingContext2D, L: Layout): void {
   const f = L.frame;
   const r = L.cell * 0.45;
+  const t = colors();
   g.save();
-  g.shadowColor = 'rgba(60, 55, 130, 0.22)';
+  g.shadowColor = t.frameShadow;
   g.shadowBlur = L.cell * 0.7;
   g.shadowOffsetY = L.cell * 0.18;
   const face = g.createLinearGradient(0, f.y, 0, f.y + f.h);
-  face.addColorStop(0, '#ffffff');
-  face.addColorStop(1, '#e9ecf8');
+  face.addColorStop(0, t.frameTop);
+  face.addColorStop(1, t.frameBottom);
   g.fillStyle = face;
   roundRect(g, f.x, f.y, f.w, f.h, r);
   g.fill();
@@ -129,12 +131,12 @@ function drawFrame(g: CanvasRenderingContext2D, L: Layout): void {
   const inset = L.cell * 0.12;
   const wx = L.boardX - inset, wy = L.boardY - inset, ws = 9 * L.cell + 2 * inset;
   const well = g.createLinearGradient(0, wy, 0, wy + ws);
-  well.addColorStop(0, '#bfc7e2');
-  well.addColorStop(1, '#d3d9ee');
+  well.addColorStop(0, t.wellTop);
+  well.addColorStop(1, t.wellBottom);
   g.fillStyle = well;
   roundRect(g, wx, wy, ws, ws, r * 0.6);
   g.fill();
-  g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  g.strokeStyle = t.wellEdge;
   g.lineWidth = 1.5;
   g.stroke();
 }
@@ -157,7 +159,7 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
       g.drawImage(cellSprite(alt, cell, sc.dpr).canvas, x, y, cell, cell);
     }
   }
-  const boardSprite = blockSprite(BOARD_COLOR, cell, sc.dpr);
+  const boardSprite = blockSprite(colors().board, cell, sc.dpr);
   const fadeT = sc.settle ? Math.min(1, (sc.now - sc.settle.start) / FADE_MS) : 1;
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
@@ -175,7 +177,7 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
         if (t > 0) {
           g.save();
           g.globalAlpha = t;
-          stamp(g, blockSprite(GREY, cell, sc.dpr), cell, x, y, s);
+          stamp(g, blockSprite(colors().grey, cell, sc.dpr), cell, x, y, s);
           g.restore();
         }
       }
@@ -267,7 +269,7 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
   sc.game.tray.forEach((piece, slot) => {
     if (!piece || d?.slot === slot || sc.flying?.slot === slot) return;
     const spot = restingSpot(L.slots[slot]!, piece, L.trayCell);
-    const color = sc.playable[slot] ? PALETTE[piece.color]! : GREY;
+    const color = sc.playable[slot] ? PALETTE[piece.color]! : colors().grey;
     drawPiece(g, sc, piece, spot.left, spot.top, L.trayCell, color);
   });
 
@@ -277,7 +279,7 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
     const t = easeOut(Math.min(1, (sc.now - f.start) / FLY_MS));
     const to = restingSpot(L.slots[f.slot]!, f.piece, L.trayCell);
     const cs = f.fromCell + (L.trayCell - f.fromCell) * t;
-    const color = sc.playable[f.slot] ? PALETTE[f.piece.color]! : GREY;
+    const color = sc.playable[f.slot] ? PALETTE[f.piece.color]! : colors().grey;
     drawPiece(g, sc, f.piece, f.fromLeft + (to.left - f.fromLeft) * t, f.fromTop + (to.top - f.fromTop) * t, cs, color);
   }
 
@@ -296,18 +298,19 @@ function drawShelf(g: CanvasRenderingContext2D, L: Layout): void {
   const a = L.slots[0]!, b = L.slots[L.slots.length - 1]!;
   const inset = L.cell * 0.1;
   const x = a.x + inset, y = a.y + inset, w = b.x + b.w - a.x - 2 * inset, h = b.y + b.h - a.y - 2 * inset;
+  const t = colors();
   g.save();
-  g.shadowColor = 'rgba(60, 55, 130, 0.12)';
+  g.shadowColor = t.shelfShadow;
   g.shadowBlur = L.cell * 0.5;
   g.shadowOffsetY = L.cell * 0.1;
   const fill = g.createLinearGradient(0, y, 0, y + h);
-  fill.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
-  fill.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+  fill.addColorStop(0, t.shelfTop);
+  fill.addColorStop(1, t.shelfBottom);
   g.fillStyle = fill;
   roundRect(g, x, y, w, h, L.cell * 0.4);
   g.fill();
   g.restore();
-  g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  g.strokeStyle = t.shelfEdge;
   g.lineWidth = 1.5;
   roundRect(g, x, y, w, h, L.cell * 0.4);
   g.stroke();

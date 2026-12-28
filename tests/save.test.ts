@@ -46,7 +46,7 @@ describe('save round trip (spec §7)', () => {
   it('keeps the best-before score and whether a new best was announced', () => {
     const store = memoryStore();
     saveGame(midGame(), { bestBefore: 300, announced: true }, store);
-    const r = loadGame(store);
+    const r = loadGame('normal', store);
     expect(r.kind === 'ok' && r.meta).toEqual({ bestBefore: 300, announced: true });
   });
 
@@ -55,21 +55,21 @@ describe('save round trip (spec §7)', () => {
     const g = midGame();
     saveGame(g, undefined, store);
     expect(store.m.has(SAVE_KEY)).toBe(true);
-    expect(loadGame(store).kind).toBe('ok');
+    expect(loadGame('normal', store).kind).toBe('ok');
     g.over = true;
     saveGame(g, undefined, store);
     expect(store.m.has(SAVE_KEY)).toBe(false);
-    expect(loadGame(store).kind).toBe('none');
+    expect(loadGame('normal', store).kind).toBe('none');
   });
 });
 
 describe('broken saves', () => {
   const good = () => JSON.parse(serialise(midGame()));
   const broken = (patch: Record<string, unknown>) =>
-    loadGame(memoryStore({ [SAVE_KEY]: JSON.stringify({ ...good(), ...patch }) })).kind;
+    loadGame('normal', memoryStore({ [SAVE_KEY]: JSON.stringify({ ...good(), ...patch }) })).kind;
 
   it('reports a save that is not JSON as broken', () => {
-    expect(loadGame(memoryStore({ [SAVE_KEY]: '{not json' })).kind).toBe('broken');
+    expect(loadGame('normal', memoryStore({ [SAVE_KEY]: '{not json' })).kind).toBe('broken');
   });
 
   it('reports a save from another version as broken', () => {
@@ -92,6 +92,6 @@ describe('broken saves', () => {
 
   it('treats unreadable storage as no save', () => {
     const store = { getItem: () => { throw new Error('denied'); }, setItem: () => {}, removeItem: () => {} };
-    expect(loadGame(store).kind).toBe('none');
+    expect(loadGame('normal', store).kind).toBe('none');
   });
 });

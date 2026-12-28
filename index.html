@@ -13,13 +13,20 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <title>SnapNine</title>
+    <script>
+      // Set the colour theme before the first paint, so a dark theme doesn't flash light.
+      try {
+        var t = JSON.parse(localStorage.getItem('snapnine.settings.v1') || 'null');
+        if (t && typeof t.theme === 'string') document.documentElement.dataset.theme = t.theme;
+      } catch (e) {}
+    </script>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
     <header id="hud">
       <button id="menu-btn" type="button" class="chip" title="Menu" aria-label="Menu" aria-haspopup="dialog">⚙</button>
       <div class="score-box">
-        <span class="label">Score</span>
+        <span id="mode-label" class="label">Score</span>
         <span id="score">0</span>
       </div>
       <div id="best-chip" class="chip best" title="Best score"><span aria-hidden="true">★</span> <span id="best">0</span></div>
@@ -31,26 +38,43 @@
     <div id="over" class="overlay" hidden>
       <div class="card">
         <h1>No more moves</h1>
+        <p id="over-mode" class="over-mode" hidden></p>
         <p id="new-best" class="new-best" hidden>New best!</p>
         <p class="big-score"><span id="over-score">0</span></p>
         <dl class="stats">
-          <div><dt>Best</dt><dd id="over-best">0</dd></div>
+          <div><dt id="over-best-label">Best</dt><dd id="over-best">0</dd></div>
           <div><dt>Lines</dt><dd id="over-lines">0</dd></div>
           <div><dt>Boxes</dt><dd id="over-boxes">0</dd></div>
           <div><dt>Longest streak</dt><dd id="over-streak">0</dd></div>
         </dl>
-        <button id="again-btn" type="button" class="primary">Play again</button>
+        <div class="over-actions">
+          <button id="again-btn" type="button" class="primary">Play again</button>
+          <button id="share-btn" type="button" class="secondary" hidden>Share today's score</button>
+        </div>
       </div>
     </div>
 
     <div id="menu" class="overlay" hidden>
       <div class="card" role="dialog" aria-labelledby="menu-title">
         <h1 id="menu-title" class="brand">SnapNine</h1>
+        <div class="field">
+          <div class="field-label" id="mode-title">Game</div>
+          <div class="segmented" role="radiogroup" aria-labelledby="mode-title">
+            <button type="button" role="radio" data-mode="normal">Normal</button>
+            <button type="button" role="radio" data-mode="easy">Easy</button>
+            <button type="button" role="radio" data-mode="daily">Daily</button>
+          </div>
+          <p id="mode-note" class="note"></p>
+        </div>
+        <div class="field">
+          <div class="field-label" id="theme-title">Colours</div>
+          <div id="themes" class="themes" role="radiogroup" aria-labelledby="theme-title"></div>
+        </div>
         <label class="toggle">
           <span>Sound<small>chimes when lines clear</small></span>
           <input id="sound-box" type="checkbox" role="switch" />
         </label>
-        <div class="menu-actions">
+        <div class="menu-actions three">
           <button id="howto-btn" type="button" class="secondary">How to play</button>
           <button id="newgame-btn" type="button" class="secondary">New game</button>
           <button id="menu-close" type="button" class="primary">Carry on</button>
@@ -61,7 +85,7 @@
     <div id="confirm" class="overlay" hidden>
       <div class="card" role="alertdialog" aria-labelledby="confirm-title">
         <h1 id="confirm-title">Start a new game?</h1>
-        <p>This game will be lost. Your best score is kept.</p>
+        <p id="confirm-text">This game will be lost. Your best score is kept.</p>
         <div class="menu-actions two">
           <button id="confirm-keep" type="button" class="secondary">Keep playing</button>
           <button id="confirm-go" type="button" class="primary">New game</button>
@@ -77,6 +101,13 @@
           <li>Fill a <b>row</b>, a <b>column</b> or a <b>3 × 3 box</b> to clear it.</li>
           <li>Place all three pieces to get three more.</li>
           <li>The game ends when none of your pieces fits.</li>
+        </ul>
+        <h2>Games</h2>
+        <ul>
+          <li><b>Normal:</b> any shape can come up.</li>
+          <li><b>Easy:</b> big shapes come up less often, and every set of three can be placed, if you place them well.</li>
+          <li><b>Daily:</b> everyone gets the same pieces today. Play it as often as you like; your best for the day is kept.</li>
+          <li>Each has its own best score, and a game in progress waits while you play another.</li>
         </ul>
         <h2>Scoring</h2>
         <dl class="points">

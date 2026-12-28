@@ -47,16 +47,17 @@ describe('settings', () => {
   const store = (v: string | null) => ({ getItem: () => v, setItem: () => {} });
 
   it('defaults to sound on, and survives broken data', () => {
-    expect(loadSettings(store(null))).toEqual({ sound: true });
-    expect(loadSettings(store('{oops'))).toEqual({ sound: true });
-    expect(loadSettings(store('{"sound":"yes"}'))).toEqual({ sound: true });
+    expect(loadSettings(store(null))).toEqual({ sound: true, theme: 'lavender', mode: 'normal' });
+    expect(loadSettings(store('{oops'))).toEqual({ sound: true, theme: 'lavender', mode: 'normal' });
+    expect(loadSettings(store('{"sound":"yes"}'))).toEqual({ sound: true, theme: 'lavender', mode: 'normal' });
+    expect(loadSettings(store('{"theme":"neon","mode":"hard"}'))).toEqual({ sound: true, theme: 'lavender', mode: 'normal' });
   });
 
   it('round-trips', () => {
     const m = new Map<string, string>();
     const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-    saveSettings({ sound: false }, s);
+    saveSettings({ sound: false, theme: 'night', mode: 'daily' }, s);
     expect(m.has(SETTINGS_KEY)).toBe(true);
-    expect(loadSettings(s)).toEqual({ sound: false });
+    expect(loadSettings(s)).toEqual({ sound: false, theme: 'night', mode: 'daily' });
   });
 });

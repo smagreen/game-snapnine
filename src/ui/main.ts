@@ -1,9 +1,12 @@
-// Wires the game to the canvas: layout, dragging, placing, HUD, effects, sound and the game-over card.
+// Wires the game to the canvas: layout, dragging, placing, HUD, effects, sound,
+// the menu (modes and themes) and the game-over card.
 
 import { idx, SIZE } from '../game/board';
 import { checkOver, newGame, placeFromTray, playable, previewClears, type Game, type MoveResult } from '../game/game';
 import { pieceById } from '../game/pieces';
+import { dayKey, dayLabel, daySeed } from '../game/daily';
 import { clearSpriteCache, PALETTE } from '../render/blocks';
+import { THEMES, useTheme } from '../render/themes';
 import { animating, burstDone, draw, OVER_FADE_MS, OVER_ROW_MS, restingSpot, type Scene } from '../render/draw';
 import { makeFragments } from '../render/fragments';
 import { computeLayout, inside } from '../render/layout';
@@ -11,7 +14,8 @@ import {
   installUnlock, setSoundEnabled, sfxClear, sfxMiss, sfxOver, sfxPickup, sfxPlace, sfxSparkle, soundEnabled, unlock,
 } from '../audio/sound';
 import { loadSettings, saveSettings } from '../state/settings';
-import { clearSave, loadGame, saveGame } from '../state/save';
+import { loadBest, storeBest, type Mode } from '../state/bests';
+import { clearSave, loadGame, modeOf, saveGame, type SaveMeta } from '../state/save';
 import { bannerLines, CountUp, popPoints, showBanner } from './effects';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,56 +23,52 @@ const canvas = $<HTMLCanvasElement>('board');
 const ctx = canvas.getContext('2d')!;
 const stage = $('stage');
 
-const BEST_KEY = 'snapnine.best.v1';
 /** How far above the finger a lifted piece floats, in board cells (spec §4.1). */
 const TOUCH_LIFT = 1.5;
 const GROW_MS = 120;
 
 const randomSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
-function loadBest(): number {
-  try {
-    const n = Number(localStorage.getItem(BEST_KEY));
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-  } catch {
-    return 0;
+/** Test builds can pretend it is another day. */
+let testToday: string | null = null;
+const today = () => testToday ?? dayKey();
+
+/** A new game for a mode. The daily challenge's pieces come from the date (spec §3.5). */
+function freshGame(m: Mode): Game {
+  if (m === 'daily') {
+    const day = today();
+    return newGame(daySeed(day), 'normal', day);
   }
+  return newGame(randomSeed(), m);
 }
 
-function storeBest(): void {
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-  } catch {
-    // private mode: the best just isn't kept
-  }
+/** Resume a mode's game in progress (spec §7), or start a new one. */
+function loadFor(m: Mode): { game: Game; meta: SaveMeta | null; notice: string | null } {
+  const r = loadGame(m);
+  if (r.kind === 'ok' && (m !== 'daily' || r.game.day === today())) return { game: r.game, meta: r.meta, notice: null };
+  if (r.kind === 'broken') clearSave(m);
+  const notice = r.kind === 'broken'
+    ? "Your last game couldn't be loaded, so here's a new one."
+    : r.kind === 'ok' ? `Yesterday's challenge is over. Here's today's, ${dayLabel(today())}.` : null;
+  return { game: freshGame(m), meta: null, notice };
 }
 
-/** The best score ever, saved the moment it is beaten so it can't be lost. */
-let best = loadBest();
-/** The best score when this game began: "New best!" means beating this. */
-let bestBefore = best;
-/** "New best!" is announced once per game, when the old best is first beaten. */
-let bestAnnounced = false;
-
-// Resume the game in progress (spec §7), or start a new one.
-const loaded = loadGame();
-let game: Game;
-let brokenSave = false;
-if (loaded.kind === 'ok') {
-  game = loaded.game;
-  bestBefore = Math.min(loaded.meta.bestBefore, best);
-  bestAnnounced = loaded.meta.announced;
-} else {
-  game = newGame(randomSeed());
-  brokenSave = loaded.kind === 'broken';
-  if (brokenSave) clearSave();
-}
-
-const save = () => saveGame(game, { bestBefore, announced: bestAnnounced });
 const settings = loadSettings();
 setSoundEnabled(settings.sound);
 installUnlock();
 
+const start = loadFor(settings.mode);
+let game: Game = start.game;
+/** The best score for this game's mode (and day), saved the moment it is beaten so it can't be lost. */
+let best = 0;
+/** The best score when this game began: "New best!" means beating this. */
+let bestBefore = 0;
+/** "New best!" is announced once per game, when the old best is first beaten. */
+let bestAnnounced = false;
+/** Timers for the game-over sequence, cancelled if another game takes over. */
+let overTimers: number[] = [];
+
+const save = () => saveGame(game, { bestBefore, announced: bestAnnounced });
 
 const sc: Scene = {
   layout: computeLayout(1, 1),
@@ -122,7 +122,13 @@ const scoreCounter = new CountUp($('score'), (shown) => {
   $('best').textContent = String(Math.max(bestBefore, shown));
 });
 
+function modeLabel(): string {
+  const m = modeOf(game);
+  return m === 'daily' ? `Daily · ${dayLabel(game.day!)}` : m === 'easy' ? 'Easy' : 'Score';
+}
+
 function hud(animate = false): void {
+  $('mode-label').textContent = modeLabel();
   scoreCounter.set(game.score, animate);
   $('best-chip').classList.toggle('beaten', bestBefore > 0 && game.score > bestBefore);
 }
@@ -149,17 +155,92 @@ const inProgress = () => !game.over && (game.score > 0 || game.board.some((v) =>
 
 function startNewGame(): void {
   closeCards();
-  setGame(newGame(randomSeed()));
+  install(freshGame(modeOf(game)), null);
 }
 
-$('menu-btn').addEventListener('click', () => {
+const MODE_NOTES: Record<Mode, (best: number) => string> = {
+  normal: (b) => `Any of the nine shapes can come up.${b ? ` Best ${b}.` : ''}`,
+  easy: (b) => `Big shapes come up less, and every set of three can be placed.${b ? ` Best ${b}.` : ''}`,
+  daily: (b) => `The same pieces for everyone today, ${dayLabel(today())}.${b ? ` Today's best ${b}.` : ''}`,
+};
+
+/** Bring the menu up to date: which mode and theme are chosen, and what New game does. */
+function refreshMenu(): void {
+  const m = modeOf(game);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.segmented button')) {
+    b.setAttribute('aria-checked', String(b.dataset.mode === m));
+  }
+  $('mode-note').textContent = MODE_NOTES[m](best);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#themes button')) {
+    b.setAttribute('aria-checked', String(b.dataset.theme === settings.theme));
+  }
+  $('newgame-btn').textContent = m === 'daily' ? 'Restart' : 'New game';
   ($('sound-box') as HTMLInputElement).checked = soundEnabled();
+}
+
+/** Switch to another mode, resuming its game if one is waiting. */
+function switchMode(m: Mode): void {
+  if (m === modeOf(game)) return;
+  const r = loadFor(m);
+  settings.mode = m;
+  saveSettings(settings);
+  install(r.game, r.meta);
+  refreshMenu();
+  if (r.notice) toast(r.notice);
+}
+
+for (const b of document.querySelectorAll<HTMLButtonElement>('.segmented button')) {
+  b.addEventListener('click', () => switchMode(b.dataset.mode as Mode));
+}
+
+function applyTheme(id: string): void {
+  const t = useTheme(id);
+  document.documentElement.dataset.theme = t.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.page);
+  clearSpriteCache();
+}
+
+$('themes').replaceChildren(...THEMES.map((t) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('role', 'radio');
+  b.dataset.theme = t.id;
+  const sw = document.createElement('span');
+  sw.className = 'swatch';
+  sw.style.background = t.page;
+  for (const c of [t.canvas.board, PALETTE[5]!]) {
+    const i = document.createElement('i');
+    i.style.background = c;
+    sw.append(i);
+  }
+  b.append(sw, t.name);
+  b.addEventListener('click', () => {
+    settings.theme = t.id;
+    saveSettings(settings);
+    applyTheme(t.id);
+    refreshMenu();
+    request();
+  });
+  return b;
+}));
+
+$('menu-btn').addEventListener('click', () => {
+  refreshMenu();
   openCard('menu');
 });
 $('menu-close').addEventListener('click', closeCards);
 $('howto-btn').addEventListener('click', () => openCard('howto'));
 $('howto-close').addEventListener('click', () => openCard('menu'));
-$('newgame-btn').addEventListener('click', () => (inProgress() ? openCard('confirm') : startNewGame()));
+$('newgame-btn').addEventListener('click', () => {
+  if (!inProgress()) return startNewGame();
+  const daily = modeOf(game) === 'daily';
+  $('confirm-title').textContent = daily ? "Restart today's challenge?" : 'Start a new game?';
+  $('confirm-text').textContent = daily
+    ? "You'll get the same pieces again from the start. Today's best is kept."
+    : 'This game will be lost. Your best score is kept.';
+  $('confirm-go').textContent = daily ? 'Restart' : 'New game';
+  openCard('confirm');
+});
 $('confirm-keep').addEventListener('click', () => openCard('menu'));
 $('confirm-go').addEventListener('click', startNewGame);
 $('sound-box').addEventListener('change', (e) => {
@@ -185,7 +266,10 @@ function toast(text: string): void {
   toastTimer = window.setTimeout(() => { t.hidden = true; }, 4000);
 }
 
-function setGame(g: Game): void {
+/** Make `g` the game on screen. `meta` carries on a resumed game's "New best!" state. */
+function install(g: Game, meta: SaveMeta | null): void {
+  for (const t of overTimers) clearTimeout(t);
+  overTimers = [];
   game = g;
   sc.game = g;
   sc.playable = playable(g);
@@ -194,8 +278,9 @@ function setGame(g: Game): void {
   sc.bursts = [];
   sc.settle = null;
   sc.overAt = null;
-  bestBefore = best;
-  bestAnnounced = false;
+  best = loadBest(modeOf(g), g.day);
+  bestBefore = meta ? Math.min(meta.bestBefore, best) : best;
+  bestAnnounced = meta?.announced ?? false;
   $('over').hidden = true;
   showBanner(stage, 0, 0, []);
   hud();
@@ -205,6 +290,12 @@ function setGame(g: Game): void {
 
 function showOver(): void {
   const newBest = game.score > bestBefore;
+  const m = modeOf(game);
+  $('over-mode').hidden = m === 'normal';
+  $('over-mode').textContent = m === 'daily' ? `Daily challenge · ${dayLabel(game.day!)}` : 'Easy';
+  $('over-best-label').textContent = m === 'daily' ? "Today's best" : 'Best';
+  $('again-btn').textContent = m === 'daily' ? 'Try again' : 'Play again';
+  $('share-btn').hidden = m !== 'daily';
   $('over-score').textContent = String(game.score);
   $('over-best').textContent = String(best);
   $('over-lines').textContent = String(game.lines);
@@ -215,7 +306,23 @@ function showOver(): void {
   if (newBest && game.score > 0) sfxSparkle();
 }
 
-$('again-btn').addEventListener('click', () => setGame(newGame(randomSeed())));
+$('again-btn').addEventListener('click', () => install(freshGame(modeOf(game)), null));
+
+async function shareDaily(): Promise<void> {
+  const text = `SnapNine daily challenge, ${dayLabel(game.day!, true)}: my best is ${best}.`;
+  const url = `${location.origin}/`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'SnapNine', text, url });
+      return;
+    }
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    toast('Copied, ready to paste.');
+  } catch (e) {
+    if ((e as Error)?.name !== 'AbortError') toast("This browser couldn't share it.");
+  }
+}
+$('share-btn').addEventListener('click', () => void shareDaily());
 
 // ---------- dragging ----------
 
@@ -346,7 +453,7 @@ function placed(m: MoveResult, before: number): void {
   if (crossedBest) bestAnnounced = true;
   if (game.score > best) {
     best = game.score;
-    storeBest();
+    storeBest(modeOf(game), game.day, best);
   }
   save();
   const lines = bannerLines(m, crossedBest);
@@ -365,18 +472,17 @@ function placed(m: MoveResult, before: number): void {
     // Let the clear finish, grey the board out in a wave from the top, then show the card.
     const wait = m.clears.cells.length ? 450 : 250;
     sc.overAt = now + wait;
-    setTimeout(sfxOver, wait);
-    setTimeout(showOver, wait + 9 * OVER_ROW_MS + OVER_FADE_MS + 250);
+    overTimers.push(window.setTimeout(sfxOver, wait), window.setTimeout(showOver, wait + 9 * OVER_ROW_MS + OVER_FADE_MS + 250));
   }
 }
 
 // ---------- start ----------
 
-hud();
+applyTheme(settings.theme);
+// Saves a fresh game straight away, so a reload can't re-roll its first deal (spec §3.3).
+install(game, start.meta);
 resize();
-if (brokenSave) toast("Your last game couldn't be loaded, so here's a new one.");
-// Save a fresh game straight away, so a reload can't re-roll its first deal (spec §3.3).
-if (loaded.kind !== 'ok') save();
+if (start.notice) toast(start.notice);
 
 // Test hook: development and test builds only (spec §9).
 if (import.meta.env.MODE !== 'production') {
@@ -397,15 +503,21 @@ if (import.meta.env.MODE !== 'production') {
       dragging: sc.drag !== null,
       sound: soundEnabled(),
       banner: stage.querySelector('.banner')?.textContent ?? null,
+      mode: modeOf(game),
+      day: game.day,
+      theme: document.documentElement.dataset.theme ?? null,
+      modeLabel: $('mode-label').textContent,
     }),
-    seed: (n: number) => setGame(newGame(n)),
+    seed: (n: number) => install(newGame(n, game.difficulty, game.day), null),
+    setToday: (key: string | null) => { testToday = key; },
+    mode: (m: Mode) => switchMode(m),
     set: (o: { board?: string[]; tray?: (string | null)[]; score?: number; streak?: number }) => {
       if (o.board) game.board = o.board.flatMap((line) => [...line].map((ch) => (ch === '#' ? 1 : /[1-9]/.test(ch) ? Number(ch) : 0)));
       if (o.tray) game.tray = o.tray.map((id) => (id ? pieceById(id) ?? null : null));
       if (o.score !== undefined) game.score = o.score;
       if (o.streak !== undefined) game.streak = o.streak;
       checkOver(game);
-      setGame(game);
+      install(game, null);
     },
     slotCenter: (slot: number) => {
       const r = sc.layout.slots[slot]!;

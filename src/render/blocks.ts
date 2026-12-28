@@ -1,5 +1,8 @@
 // Raised, bevelled block tiles and recessed board cells (spec §6).
 // Each look is drawn once per size to an offscreen canvas, then stamped.
+// The cache is cleared when the theme changes.
+
+import { colors } from './themes';
 
 export const PALETTE = [
   '#f2545b', // coral red
@@ -12,9 +15,7 @@ export const PALETTE = [
   '#b055f0', // violet
   '#ff66a8', // pink
 ];
-export const GREY = '#a9afbf';
-/** Placed blocks all settle into this one calm colour (Steve, after phase 1). */
-export const BOARD_COLOR = '#7e8cc8';
+// Placed blocks all settle into one calm colour (Steve, after phase 1): the theme's `board`.
 
 /** Mix a #rrggbb colour towards white (amount > 0) or black (amount < 0). */
 export function shade(hex: string, amount: number): string {
@@ -65,7 +66,7 @@ export function blockSprite(color: string, size: number, dpr: number): Sprite {
 
   // Shadow cast on the board, down and to the right.
   g.save();
-  g.shadowColor = 'rgba(40, 32, 90, 0.32)';
+  g.shadowColor = colors().blockShadow;
   g.shadowBlur = size * 0.12;
   g.shadowOffsetX = size * 0.03;
   g.shadowOffsetY = size * 0.07;
@@ -128,8 +129,8 @@ export function cellSprite(alt: boolean, size: number, dpr: number): Sprite {
   const { c, g } = makeCanvas(size, dpr);
   const inset = size * 0.045;
   const x = inset, w = size - 2 * inset, r = w * 0.2;
-  const base = alt ? '#cdd4f0' : '#eef1fb';
-  g.fillStyle = base;
+  const t = colors();
+  g.fillStyle = alt ? t.cellAlt : t.cell;
   roundRect(g, x, x, w, w, r);
   g.fill();
   // Inner shadow along the top and left, light catching the bottom edge.
@@ -137,15 +138,16 @@ export function cellSprite(alt: boolean, size: number, dpr: number): Sprite {
   roundRect(g, x, x, w, w, r);
   g.clip();
   const top = g.createLinearGradient(0, x, 0, x + w);
-  top.addColorStop(0, 'rgba(55, 65, 120, 0.22)');
-  top.addColorStop(0.3, 'rgba(55, 65, 120, 0)');
+  const shade = (a: number) => `rgba(${t.cellShade}, ${Math.min(1, a * t.cellShadeAlpha)})`;
+  top.addColorStop(0, shade(0.22));
+  top.addColorStop(0.3, shade(0));
   top.addColorStop(0.85, 'rgba(255, 255, 255, 0)');
-  top.addColorStop(1, 'rgba(255, 255, 255, 0.7)');
+  top.addColorStop(1, `rgba(255, 255, 255, ${t.cellLight})`);
   g.fillStyle = top;
   g.fillRect(x, x, w, w);
   const left = g.createLinearGradient(x, 0, x + w, 0);
-  left.addColorStop(0, 'rgba(55, 65, 120, 0.12)');
-  left.addColorStop(0.25, 'rgba(55, 65, 120, 0)');
+  left.addColorStop(0, shade(0.12));
+  left.addColorStop(0.25, shade(0));
   g.fillStyle = left;
   g.fillRect(x, x, w, w);
   g.restore();

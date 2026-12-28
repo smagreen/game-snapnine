@@ -60,8 +60,26 @@ There are 9 piece types and 28 different orientations in all. No diagonal shapes
 ### 3.3 The deal
 - Three pieces are offered at a time, side by side in the tray under the board.
 - The player places all three, in any order. The next three appear when the last one is placed.
-- **Random, with nothing weighted or checked (agreed).** For each piece the game picks one of the 9 types at random, then one of that type's orientations at random **(builder's call: choosing the type first stops the 8 Small L turns making that piece four times as common as the others)**. A new deal can be impossible to place, and then the game is over at once.
+- **Normal: random, with nothing weighted or checked (agreed).** For each piece the game picks one of the 9 types at random, then one of that type's orientations at random **(builder's call: choosing the type first stops the 8 Small L turns making that piece four times as common as the others)**. A new deal can be impossible to place, and then the game is over at once.
 - The deal uses a seeded random generator, and its state goes in the save. A reload therefore can't re-roll a bad deal, and tests can fix the sequence.
+
+### 3.4 Easy (phase 4)
+- **Steve asked for two difficulties: Normal (the deal above) and Easy.**
+- **Easy, builder's calls:**
+  - The two five-block shapes (Big L and Big T) come up half as often as the others.
+  - A set of three is dealt only if all three can be placed on the board as it stands, one after another in some order, with clears counted between them. The game tries up to 40 random sets. Each check has a fixed budget of placements, so a crowded board can't stall the game.
+  - If no set can be shown to fit, it deals the first one in which at least one piece fits, or failing that the last one tried.
+  - Placing the pieces well is still up to the player: a poor placement can still end the game partway through a set.
+  - The scoring is the same as Normal.
+- Normal deals exactly as before, so saves from earlier phases carry on unchanged.
+
+### 3.5 Daily challenge (phase 4)
+- The player's local date (YYYY-MM-DD) is turned into a seed. The deal is Normal, so it depends only on the seed, not on how the pieces are played. Everyone gets the same pieces in the same order that day, on any device.
+- **Builder's calls:**
+  - The challenge can be played as often as you like. Restart and Try again begin it again with the same pieces.
+  - The best score is kept for each day, for the last 60 days.
+  - The game-over card shows the day and today's best, with a Share button. It uses the system share sheet where there is one, and otherwise copies the text to the clipboard.
+  - A daily game left unfinished is resumed on the same day. On a later day it gives way to that day's challenge, with a short notice.
 
 ## 4. Play
 
@@ -148,18 +166,36 @@ For each placement, in this order:
 - **Rendering:** each colour's block is drawn once to an offscreen bitmap at the current cell size and pixel ratio, then stamped, so the detail costs nothing per frame.
 - A light, gently graded background. The HUD, banners and cards use the same rounded, raised style.
 
-**Menu (⚙):** Sound on/off, New game (asks first if a game is in progress), How to play (rules and scoring in brief).
+### 6.1 Colour themes (phase 4)
+- **Builder's calls:** four themes:
+  - **Lavender:** the original look, and the default
+  - **Mint**
+  - **Sand**
+  - **Night:** a dark theme
+- A theme changes the page, the board, the colour that placed blocks settle into, and the accent used by buttons, banners and the score.
+- **The piece colours are the same in every theme,** so colour still means "in play" (Steve, after phase 1).
+- The theme is set before the first paint, so a dark theme doesn't flash light while the page loads.
+
+**Menu (⚙):**
+- Game: Normal, Easy or Daily, with a one-line description of each.
+- Colours: the four theme swatches.
+- Sound on/off.
+- How to play (rules, scoring and the three games, in brief).
+- New game, which asks first if a game is in progress. In Daily it is "Restart".
+- The header label above the score shows the mode: "Score", "Easy", or "Daily · 28 Dec".
 
 ## 7. Saving
 
-- Everything is kept in localStorage under one versioned key, and saved after every placement:
+- Everything is kept in localStorage under one versioned key **per mode** (Normal, Easy, Daily), and saved after every placement. Switching mode never loses a game: each mode's game waits for its return. The save holds:
   - the board (cell colours)
   - the pieces in the tray
   - the score
   - the streak counter
   - the game totals (lines, boxes, longest streak)
   - the random generator's state
-- The best score and settings are kept under separate keys, so a broken game save never loses them.
+  - the difficulty, and the day for a daily challenge
+- Normal keeps the keys it had before modes existed. A save from before phase 4 loads as a Normal game.
+- Best scores are kept separately for Normal, Easy and each day of the daily challenge. Settings (sound, theme and the mode last played) also have their own key. A broken game save therefore never loses any of these.
 - Opening the app resumes the game in progress. A finished game clears the save, and the next visit starts a new game.
 - **A save that won't load** (corrupt, or from a version that can't be read) starts a new game with a short notice. The best score is kept.
 
@@ -233,7 +269,11 @@ For each placement, in this order:
    - resume, the best score, settings and menu, How to play, the broken-save path
    - the home-screen app
    - e2e on all four browser setups, and the real phone check
-4. **Later (to be decided):** colour themes, a difficulty strategy for the deal, a daily challenge.
+4. **Themes, difficulty and the daily challenge (Steve chose all three):**
+   - the four colour themes (§6.1)
+   - Normal and Easy (§3.4)
+   - the daily challenge (§3.5)
+   - a save slot and a best score for each mode
 
 ## 13. Decisions log
 
@@ -272,3 +312,10 @@ For each placement, in this order:
   - A brand-new game is saved at once, so a reload can't re-roll its first deal.
   - A save that won't load is replaced by a new game, with a short notice. The best score and settings are untouched.
   - The home-screen app has a full-bleed icon (four raised blocks inside the maskable safe zone), drawn from `public/app-icon.svg` by `scripts/make-icons.mjs`. The manifest asks for portrait.
+- 2026-12-28 (Steve): phase 4 is colour themes, two difficulties (Normal as it is, and Easy), and the daily challenge.
+- 2026-12-28 (phase 4, builder's calls):
+  - Normal, Easy and Daily are three modes, picked in the menu. Each has its own saved game and its own best, so Easy scores never mix with Normal ones.
+  - Easy is described in §3.4, the daily challenge in §3.5 and the themes in §6.1.
+  - In the menu, How to play and New game now sit side by side.
+  - Fixed a phase 3 bug: on the game-over card, "New best!" and the big score were greyed out by a more general rule. They now show in orange and the accent colour, as intended.
+  - Switching games while the game-over wave is playing cancels the card, so it can't appear over the new game.

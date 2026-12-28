@@ -75,6 +75,7 @@ const sc: Scene = {
   dpr: 1,
   game,
   playable: playable(game),
+  keepColours: settings.keepColours,
   drag: null,
   flying: null,
   bursts: [],
@@ -176,6 +177,7 @@ function refreshMenu(): void {
   }
   $('newgame-btn').textContent = m === 'daily' ? 'Restart' : 'New game';
   ($('sound-box') as HTMLInputElement).checked = soundEnabled();
+  ($('colours-box') as HTMLInputElement).checked = settings.keepColours;
 }
 
 /** Switch to another mode, resuming its game if one is waiting. */
@@ -243,6 +245,12 @@ $('newgame-btn').addEventListener('click', () => {
 });
 $('confirm-keep').addEventListener('click', () => openCard('menu'));
 $('confirm-go').addEventListener('click', startNewGame);
+$('colours-box').addEventListener('change', (e) => {
+  settings.keepColours = (e.target as HTMLInputElement).checked;
+  sc.keepColours = settings.keepColours;
+  saveSettings(settings);
+  request();
+});
 $('sound-box').addEventListener('change', (e) => {
   unlock();
   settings.sound = (e.target as HTMLInputElement).checked;
@@ -507,6 +515,7 @@ if (import.meta.env.MODE !== 'production') {
       day: game.day,
       theme: document.documentElement.dataset.theme ?? null,
       modeLabel: $('mode-label').textContent,
+      keepColours: sc.keepColours,
     }),
     seed: (n: number) => install(newGame(n, game.difficulty, game.day), null),
     setToday: (key: string | null) => { testToday = key; },

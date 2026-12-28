@@ -316,6 +316,8 @@ button.chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--raise
 /* Tall cards scroll on short screens rather than running off them. */
 .card { max-height: calc(100dvh - 24px); overflow: auto; }
 .menu-actions.three { grid-template-columns: 1fr 1fr; }
+.card .toggle { padding: 9px 14px; }
+.card .toggle + .toggle { margin-top: 8px; }
 .menu-actions.three .primary { grid-column: 1 / -1; }
 .menu-actions.three .secondary { white-space: nowrap; font-size: 16px; padding: 0 6px; }
 /* These are <p>s in a card, so they need to beat `.card p`. */

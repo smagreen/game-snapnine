@@ -52,6 +52,8 @@ export interface Scene {
   flying: Flying | null;
   bursts: Burst[];
   settle: Settle | null;
+  /** Placed blocks keep their piece's colour instead of settling into the board colour (an option). */
+  keepColours: boolean;
   /** When the game ended: the board greys out in a wave from the top. */
   overAt: number | null;
   now: number;
@@ -171,7 +173,8 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
         x -= (s - cell) / 2;
         y -= (s - cell) / 2;
       }
-      stamp(g, boardSprite, cell, x, y, s);
+      const v = sc.game.board[idx(r, c)]!;
+      stamp(g, sc.keepColours ? blockSprite(PALETTE[v - 1] ?? colors().board, cell, sc.dpr) : boardSprite, cell, x, y, s);
       if (sc.overAt !== null) {
         const t = Math.min(1, Math.max(0, (sc.now - sc.overAt - r * OVER_ROW_MS) / OVER_FADE_MS));
         if (t > 0) {
@@ -181,7 +184,7 @@ export function draw(g: CanvasRenderingContext2D, sc: Scene): void {
           g.restore();
         }
       }
-      if (fresh && fadeT < 1) {
+      if (fresh && fadeT < 1 && !sc.keepColours) {
         g.save();
         g.globalAlpha = 1 - fadeT * fadeT;
         stamp(g, blockSprite(sc.settle!.color, cell, sc.dpr), cell, x, y, s);

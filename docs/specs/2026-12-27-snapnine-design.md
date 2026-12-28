@@ -179,6 +179,7 @@ For each placement, in this order:
 **Menu (⚙):**
 - Game: Normal, Easy or Daily, with a one-line description of each.
 - Colours: the four theme swatches.
+- Keep colours on/off (off by default): placed blocks stay in their piece's colour, so the board is multi-coloured, instead of settling into the board colour. It takes effect at once, including for blocks already on the board, since the board stores each block's colour.
 - Sound on/off.
 - How to play (rules, scoring and the three games, in brief).
 - New game, which asks first if a game is in progress. In Daily it is "Restart".
@@ -319,3 +320,4 @@ For each placement, in this order:
   - In the menu, How to play and New game now sit side by side.
   - Fixed a phase 3 bug: on the game-over card, "New best!" and the big score were greyed out by a more general rule. They now show in orange and the accent colour, as intended.
   - Switching games while the game-over wave is playing cancels the card, so it can't appear over the new game.
+- 2026-12-28 (Steve, from player feedback): add an option for placed blocks to keep their colour, giving a multi-coloured board. It is the "Keep colours" switch in the menu, off by default, so the calm one-colour board stays the standard look.

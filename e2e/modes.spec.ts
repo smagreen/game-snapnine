@@ -175,3 +175,34 @@ test('a colour theme applies at once and is kept', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
   expect((await state(page)).theme).toBe('night');
 });
+
+test('Keep colours leaves placed blocks in their piece\'s colour, and is kept', async ({ page }) => {
+  // The red single block (colour 1) sits at the top left; sample the middle of it.
+  await hook(page, 'set', { board: ['1........', E, E, E, E, E, E, E, '#........'], tray: ['line1:0', 'square:0', 'bigT:0'] });
+  const pixel = () => page.evaluate(() => {
+    const c = document.getElementById('board') as HTMLCanvasElement;
+    const p = (window as any).__snapnine.dropPoint(0, 0, 0); // centre of cell (0, 0)
+    const r = c.getBoundingClientRect();
+    const k = c.width / r.width;
+    const d = c.getContext('2d')!.getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data;
+    return [d[0]!, d[1]!, d[2]!] as [number, number, number];
+  });
+  await page.waitForTimeout(200);
+  const calm = await pixel();
+  expect(calm[2]).toBeGreaterThan(calm[0]); // periwinkle: more blue than red
+
+  await page.locator('#menu-btn').click();
+  const box = page.locator('#colours-box');
+  await expect(box).not.toBeChecked();
+  await box.check();
+  expect((await state(page)).keepColours).toBe(true);
+  await page.locator('#menu-close').click();
+  await page.waitForTimeout(200);
+  const red = await pixel();
+  expect(red[0]).toBeGreaterThan(red[2] + 60); // coral red
+
+  await page.reload();
+  expect((await state(page)).keepColours).toBe(true);
+  await page.locator('#menu-btn').click();
+  await expect(page.locator('#colours-box')).toBeChecked();
+});

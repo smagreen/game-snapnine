@@ -373,6 +373,24 @@ button.chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--raise
 .over-actions { display: grid; gap: 10px; }
 .over-actions .secondary { width: 100%; }
 
+/* A quiet text button, and the About card. */
+.link {
+  display: block;
+  margin: 14px auto 0;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.about a { color: var(--accent); font-weight: 700; text-underline-offset: 3px; }
+.card p.version { font-size: 13px; margin-top: 0; }
+
 /* Mint */
 :root[data-theme='mint'] {
   --ink: #23423a;

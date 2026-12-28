@@ -120,3 +120,17 @@ test('the home-screen app manifest and icons are served', async ({ page, request
   const touch = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
   expect((await request.get(touch!)).ok()).toBe(true);
 });
+
+test('About, from the menu, links to the source code and shows the version', async ({ page }) => {
+  await page.locator('#menu-btn').click();
+  await page.locator('#about-btn').click();
+  await expect(page.locator('#about')).toBeVisible();
+  const link = page.locator('#repo-link');
+  await expect(link).toHaveAttribute('href', 'https://github.com/smagreen/game-snapnine');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(page.locator('#version')).toHaveText(/^Version [0-9a-f]{7,}|dev · built \d+ \w{3} \d{4}$/);
+  await page.locator('#about-close').click();
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeHidden();
+});

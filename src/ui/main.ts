@@ -139,7 +139,7 @@ function hud(animate = false): void {
 
 // ---------- menu and cards ----------
 
-const cards = ['menu', 'confirm', 'howto'] as const;
+const cards = ['menu', 'confirm', 'howto', 'about'] as const;
 type CardId = (typeof cards)[number];
 let returnFocus: HTMLElement | null = null;
 
@@ -163,7 +163,7 @@ function startNewGame(): void {
 }
 
 const MODE_NOTES: Record<Mode, (best: number) => string> = {
-  normal: (b) => `Any of the nine shapes can come up.${b ? ` Best ${b}.` : ''}`,
+  normal: (b) => `Any shape can come up, at random.${b ? ` Best ${b}.` : ''}`,
   easy: (b) => `Big shapes come up less, and every set of three can be placed.${b ? ` Best ${b}.` : ''}`,
   daily: (b) => `The same pieces for everyone today, ${dayLabel(today())}.${b ? ` Today's best ${b}.` : ''}`,
 };
@@ -236,6 +236,9 @@ $('menu-btn').addEventListener('click', () => {
 $('menu-close').addEventListener('click', closeCards);
 $('howto-btn').addEventListener('click', () => openCard('howto'));
 $('howto-close').addEventListener('click', () => openCard('menu'));
+$('about-btn').addEventListener('click', () => openCard('about'));
+$('about-close').addEventListener('click', () => openCard('menu'));
+$('version').textContent = `Version ${__BUILD__.commit} · built ${dayLabel(__BUILD__.date, true)}`;
 $('newgame-btn').addEventListener('click', () => {
   if (!inProgress()) return startNewGame();
   const daily = modeOf(game) === 'daily';

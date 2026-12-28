@@ -324,8 +324,8 @@ For each placement, in this order:
   - Fixed a phase 3 bug: on the game-over card, "New best!" and the big score were greyed out by a more general rule. They now show in orange and the accent colour, as intended.
   - Switching games while the game-over wave is playing cancels the card, so it can't appear over the new game.
 - 2026-12-28 (Steve, from player feedback): add an option for placed blocks to keep their colour, giving a multi-coloured board. It is the "Keep colours" switch in the menu, off by default, so the calm one-colour board stays the standard look.
-- 2026-12-29 (Steve): three new piece types: a diagonal pair (2 orientations), the S/Z (4) and the C (5 blocks, 4). This replaces the original "no diagonal or S/Z shapes" rule.
-- 2026-12-29 (builder's calls):
+- 2026-12-28 (Steve): three new piece types: a diagonal pair (2 orientations), the S/Z (4) and the C (5 blocks, 4). This replaces the original "no diagonal or S/Z shapes" rule.
+- 2026-12-28 (builder's calls):
   - The new types get three new colours: lime, cyan and magenta.
   - Normal picks among all 12 types equally. Easy treats the C like the other five-block shapes, at half weight.
   - Because Normal now chooses from 12 types, every seed deals differently from before, including the daily challenge. A game in progress keeps the pieces already in its tray, and later deals use the new mix.

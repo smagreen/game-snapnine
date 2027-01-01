@@ -102,6 +102,8 @@ function frame(): void {
   if (animating(sc)) request();
 }
 
+let hudRaf = 0;
+
 function resize(): void {
   const w = stage.clientWidth, h = stage.clientHeight;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -114,10 +116,77 @@ function resize(): void {
   // inside the observer's callback can change the layout again, which WebKit
   // reports as a "ResizeObserver loop" error.
   const hudWidth = `${Math.round(sc.layout.content.w)}px`;
-  requestAnimationFrame(() => { $('hud').style.width = hudWidth; });
+  cancelAnimationFrame(hudRaf);
+  hudRaf = requestAnimationFrame(() => { $('hud').style.width = hudWidth; });
   request();
 }
 new ResizeObserver(resize).observe(stage);
+
+/** Remembers the portrait top safe-area inset in case iOS drops it to 0 after rotating back from landscape. */
+let portraitSafeTop = 0;
+let rotateTimers: number[] = [];
+
+function readSafeTop(): number {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+  document.body.appendChild(el);
+  const h = Math.round(el.getBoundingClientRect().height);
+  el.remove();
+  return h;
+}
+
+function resetScroll(): void {
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+}
+
+function syncViewport(flush = false): void {
+  resetScroll();
+  const portrait = window.innerHeight >= window.innerWidth;
+  const safeTop = readSafeTop();
+  if (portrait && safeTop > 0) {
+    portraitSafeTop = safeTop;
+    document.documentElement.style.setProperty('--safe-top-min', '0px');
+  } else if (portrait && safeTop === 0 && portraitSafeTop > 0) {
+    document.documentElement.style.setProperty('--safe-top-min', `${portraitSafeTop}px`);
+  } else if (!portrait) {
+    document.documentElement.style.setProperty('--safe-top-min', '0px');
+  }
+  if (flush) {
+    // Force WebKit to discard stale pre-rotation layout and hit-test caches without visual flicker.
+    document.body.style.visibility = 'hidden';
+    void document.body.offsetHeight;
+    document.body.style.visibility = '';
+    resetScroll();
+  }
+  resize();
+}
+
+function scheduleOrientationSync(): void {
+  for (const t of rotateTimers) clearTimeout(t);
+  rotateTimers = [];
+  // Drop any wide landscape width immediately so #hud cannot overflow portrait mid-rotation.
+  cancelAnimationFrame(hudRaf);
+  $('hud').style.width = '';
+  requestAnimationFrame(() => syncViewport(false));
+  rotateTimers.push(
+    window.setTimeout(() => syncViewport(true), 150),
+    window.setTimeout(() => syncViewport(true), 350),
+  );
+}
+
+window.addEventListener('orientationchange', scheduleOrientationSync);
+screen.orientation?.addEventListener?.('change', scheduleOrientationSync);
+window.visualViewport?.addEventListener('resize', () => syncViewport(false));
+window.visualViewport?.addEventListener('scroll', () => {
+  if (window.visualViewport && (window.visualViewport.offsetTop !== 0 || window.visualViewport.offsetLeft !== 0)) {
+    resetScroll();
+  }
+});
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) scheduleOrientationSync();
+});
 
 // ---------- HUD ----------
 
@@ -144,6 +213,7 @@ type CardId = (typeof cards)[number];
 let returnFocus: HTMLElement | null = null;
 
 function openCard(id: CardId): void {
+  resetScroll();
   for (const c of cards) $(c).hidden = c !== id;
   returnFocus ??= document.activeElement as HTMLElement | null;
   ($(id).querySelector('.primary') as HTMLElement | null)?.focus();
@@ -303,6 +373,7 @@ function install(g: Game, meta: SaveMeta | null): void {
 }
 
 function showOver(): void {
+  resetScroll();
   const newBest = game.score > bestBefore;
   const m = modeOf(game);
   $('over-mode').hidden = m === 'normal';
@@ -495,7 +566,7 @@ function placed(m: MoveResult, before: number): void {
 applyTheme(settings.theme);
 // Saves a fresh game straight away, so a reload can't re-roll its first deal (spec §3.3).
 install(game, start.meta);
-resize();
+syncViewport(false);
 if (start.notice) toast(start.notice);
 
 // Test hook: development and test builds only (spec §9).

@@ -64,3 +64,42 @@ test('the header spans the board and tray', async ({ page }) => {
   expect(hud.x).toBeLessThan(Math.min(first.x, last.x));
   expect(hud.x + hud.width).toBeGreaterThan(Math.max(first.x, last.x));
 });
+
+test('rotating to landscape and back to portrait keeps the header in bounds and game-over buttons aligned', async ({ page }) => {
+  const checker = ['#.#.#.#.#', '.#.#.#.#.', '#.#.#.#.#', '.#.#.#.#.', '#.#.#.#.#',
+    '.#.#.#.#.', '#.#.#.#.#', '.#.#.#.#.', '#.#.#.#..'];
+  await page.evaluate(() => {
+    (window as any).__shared = false;
+    (navigator as any).share = () => { (window as any).__shared = true; return Promise.resolve(); };
+  });
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.evaluate(() => window.dispatchEvent(new Event('orientationchange')));
+  await page.waitForTimeout(100);
+
+  // Rotate to landscape, then back to portrait.
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.evaluate(() => window.dispatchEvent(new Event('orientationchange')));
+  await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.evaluate(() => window.dispatchEvent(new Event('orientationchange')));
+  await page.waitForTimeout(450);
+
+  const hud = (await page.locator('#hud').boundingBox())!;
+  expect(hud.x).toBeGreaterThanOrEqual(0);
+  expect(hud.x + hud.width).toBeLessThanOrEqual(402);
+  expect(hud.y).toBeGreaterThanOrEqual(0);
+  expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+
+  // End a Daily game so both Try again and Share are shown, then tap the exact centre of Try again.
+  await hook(page, 'mode', 'daily');
+  await hook(page, 'set', { board: checker, tray: ['line1:0', 'square:0', null], score: 50 });
+  await drop(page, 0, 8, 8);
+  await expect(page.locator('#over')).toBeVisible();
+  await expect(page.locator('#share-btn')).toBeVisible();
+
+  const again = (await page.locator('#again-btn').boundingBox())!;
+  await page.mouse.click(again.x + again.width / 2, again.y + again.height / 2);
+  await expect(page.locator('#over')).toBeHidden();
+  expect(await page.evaluate(() => (window as any).__shared)).toBe(false);
+  expect((await state(page)).score).toBe(0);
+});
